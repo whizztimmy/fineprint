@@ -106,6 +106,8 @@ A rating says the rules are risky. It does not say how risky, and it gives someo
 
 The pool is part of the same Solana program (`program/lib.rs`). The program keeps the stakes in the pool's own account and pays them out itself, so Fineprint never holds them. It runs on devnet with free test SOL, so nothing in it is real money, and a pool only ever holds what real wallets have staked.
 
+Checked end to end on devnet with a pool on a made-up test market, not a real one: [opening the pool](https://explorer.solana.com/tx/Ke5cYFLdXhgAryDsgVPQLwe6qpGwQwhzNsu4q51QqUBZnFD9KkcbNxyEmoR6YP4K9qKuAxJg12mkhXj1pfZmVWj?cluster=devnet), a stake on [each](https://explorer.solana.com/tx/23GvQJbMZkWT2X7PGEtAjuWHQF5783Fo1kQQhXMe81wJG2ht66KHe2pMLD77y6BAMSh4pr3gWapBePwzfPr5i3Nw?cluster=devnet) [side](https://explorer.solana.com/tx/4aUuRBPCjkTvSWza7oQGuuK58HKJsXt4M6w2N64Ep9aWSLmPiSCd7qcEySMT4gXVW5HnC4kPU6UcBh8Gn8REVy8g?cluster=devnet), [recording the result](https://explorer.solana.com/tx/2wLWiaCX29EWW1Fjbr7tnsPrq9hkmFnc1d8t7oT9hrugDVkFoashu83Vx8VFa1znQcs6LA1Qaj7ULS5HKr5f24iG?cluster=devnet), and [the winner claiming the whole pot](https://explorer.solana.com/tx/4hLvwedNKb9pKqD7QD9LFTXWRbpLpP6TaMJoGExx62Br71kp3cNfvBVEvQcfZqX1GrLqnKYeCtBzYRzPcBLy84r8?cluster=devnet).
+
 ## Why Solana
 
 - **It has its own Solana program.** Rule flags and dispute pools are written and enforced on-chain by `program/lib.rs`, not kept in a private database. One wallet, one flag per market is a rule of the program, the program itself holds and pays out pool stakes, and the record is public.
@@ -184,6 +186,7 @@ node research/rules-backtest.mjs main.json fresh.json
 - Jupiter does not accept prediction orders from some regions, including the United States, South Korea and Australia.
 - Jupiter's API is in beta and is used here without an API key, which is rate limited.
 - Rule flags run on devnet, not mainnet. A flag is one wallet's opinion and wallets are free to create, so a flag count is a signal to read the rules more carefully, not proof. To make empty wallets easy to spot, the panel shows how many flagging wallets hold a position in that market on Jupiter.
+- The pool on the walkthrough's Apple market was [opened by the project](https://explorer.solana.com/tx/2yBN5FaKKRRis9d6qrPgRrxy6pTFt15oytzVQmoPsWEqtq9rYJzsNzW4rXwta14WGid9NmLq4Uxi6bFcdxkv5qpS?cluster=devnet), empty, so there is one to stake in. Any stakes it shows come from other wallets.
 - The dispute pool is a working prototype on devnet, not mainnet, and uses test SOL with no value. Its result is recorded by hand by one key held by the project (`program/resolve.mjs`), so it is trusted, not trustless. Whoever opens a pool sets its closing time, which the page takes from the market's own close. A new pool starts empty, and a pool with stakes on one side only gives no price. Nothing was staked by the project to make pools look busy.
 - The perps check does not place orders. It covers SOL, ETH and BTC on Jupiter Perps only.
 - Perp prices, borrow rates and quotes come from the API behind Jupiter's own perps page. It needs no key but is not a documented public API, so it could change or limit requests. If the quote cannot be loaded, the page says so and shows its own maths alone.
@@ -222,6 +225,8 @@ A separate live check runs against the deployed program on devnet (`program/devn
 ```
 DEVNET=1 npx vitest run program/devnet.test.ts
 ```
+
+A second live check runs a whole dispute pool on devnet (`program/pools.devnet.test.ts`, 14 steps). It opens a pool, stakes on both sides from two wallets, checks the pool account holds exactly what was staked, settles it, and checks the winner is paid the whole pot and the loser nothing. It also confirms the program refuses a closing time in the past, a second stake on the same side, a stake below the minimum, a claim before the result, a result from any key but the resolver, a stake or second result after settling, and a second claim. It needs the resolver key, so only the project can run it.
 
 ## Built with
 

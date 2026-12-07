@@ -189,7 +189,7 @@ export function PoolPanel({
                   <p className="pool-amount">
                     {sol(total)} <span>SOL</span>
                   </p>
-                  <p className="pool-sub">{won ? 'This side was right' : pool.outcome === OPEN ? `from ${wallets(count)}` : ' '}</p>
+                  <p className="pool-sub">{won ? 'This side was right' : pool.outcome === OPEN ? (count ? `from ${wallets(count)}` : 'no stakes yet') : ' '}</p>
                 </div>
               )
             })}
