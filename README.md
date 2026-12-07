@@ -92,6 +92,17 @@ npm run dev
 
 Optional: set `VITE_JUP_API_KEY` in a `.env.local` file to use your own Jupiter API key for higher rate limits.
 
+## Tests
+
+```
+npm test
+```
+
+35 tests cover the two parts a wrong answer would hurt most:
+
+- **Cost math** (`src/lib/quote.test.ts`): turning the order book into offers, filling an order level by level, the fee formula checked against a real fill, break-even, thin books, selling back, and the lock-up comparison.
+- **Rules reader** (`src/lib/rules.test.ts`): rule wording modelled on live markets, covering news consensus as the only source versus a backup source, platform discretion, missing time zones, and vague wording.
+
 ## Built with
 
-Open-source components: React, TypeScript, Vite, and the Inter and Newsreader typefaces (via Fontsource). Market data, order building and execution come from the Jupiter Prediction Market API. There is no backend.
+Open-source components: React, TypeScript, Vite, Vitest, and the Inter and Newsreader typefaces (via Fontsource). Market data, order building and execution come from the Jupiter Prediction Market API. There is no backend.
