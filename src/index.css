@@ -1780,3 +1780,40 @@ button.event-row:hover {
     width: 100%;
   }
 }
+
+/* Order review */
+
+.order-summary {
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg, #f6f5f1);
+}
+
+.banner-note {
+  font-weight: 400;
+}
+
+.ack {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(22, 24, 29, 0.12);
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ack input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+}
+
+.order-summary .row:first-child {
+  border-top: 0;
+}

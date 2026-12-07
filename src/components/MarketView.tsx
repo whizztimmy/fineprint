@@ -199,7 +199,7 @@ export function MarketView({ event, marketId, onMarket }: Props) {
       <footer className="market-foot">
         {quote && checks && (
           <button className="btn" disabled={!wallet.account || amount < MIN_ORDER_USD} onClick={() => setOrdering(true)}>
-            {wallet.account ? `Place this trade: ${usd(amount)} on ${labels[side]}` : 'Connect a wallet to place this trade'}
+            {wallet.account ? `Review trade: ${usd(amount)} on ${labels[side]}` : 'Connect a wallet to place this trade'}
           </button>
         )}
         <a className="btn btn-quiet" href={`https://jup.ag/prediction/${event.eventId}`} target="_blank" rel="noreferrer noopener">
@@ -209,8 +209,8 @@ export function MarketView({ event, marketId, onMarket }: Props) {
           </svg>
         </a>
         <p>
-          Checking a trade needs no wallet. Placing one is signed in your own wallet and settled on Solana through
-          Jupiter. Fineprint is not financial advice.
+          Checking a trade needs no wallet. To place one you review it, confirm it, then approve it in your own wallet.
+          Nothing is sent before that. Orders settle on Solana through Jupiter. Fineprint is not financial advice.
         </p>
       </footer>
 

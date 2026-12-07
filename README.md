@@ -47,7 +47,12 @@ Each position links to its account on Solscan. No wallet of your own is needed t
 
 ### 3. Place the trade
 
-With a Solana wallet connected, you can place the trade you just checked. Fineprint asks Jupiter to build the order, shows Jupiter's own figures next to its estimate along with any checks that failed, and hands the transaction to your wallet to sign. The order is then filled by Jupiter's keepers and settled on Solana.
+With a Solana wallet connected, you can place the trade you just checked. No order can go out by accident, because there are two deliberate steps:
+
+1. **Review.** "Review trade" opens a summary: total cost with fees, what you get back if you win or lose, the break-even price, and Jupiter's own figures for the order next to Fineprint's estimate. Opening it signs nothing and sends nothing. If any check failed, you have to tick a box saying you have read it before you can go on.
+2. **Approve.** "Confirm and sign" hands the transaction to your wallet, which shows it again. Nothing moves until you approve it there.
+
+The order is then filled by Jupiter's keepers and settled on Solana. If the wallet does not hold enough USDC, the review still opens and says so.
 
 ## Why Solana
 
@@ -71,7 +76,7 @@ With a Solana wallet connected, you can place the trade you just checked. Finepr
 1. Open "Largest Company end of December 2026?" and pick the favourite at about 97 cents. It looks like a safe 3%. Fineprint shows the fees take most of it, the break-even is above 99%, and the rules rest on a "consensus of credible reporting".
 2. Change the amount to $2,500 on a thinner market and watch slippage and exit cost grow.
 3. Open "My positions" and load the most recent trader. Compare the quoted value with what the positions would sell for.
-4. Connect a wallet and open "Place this trade" to see Jupiter's order next to the estimate.
+4. Connect a wallet and open "Review trade" to see the confirmation screen, with Jupiter's order next to the estimate.
 
 ## Limits
 
