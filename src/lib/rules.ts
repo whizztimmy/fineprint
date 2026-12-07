@@ -1,6 +1,13 @@
-// Reads a market's resolution rules and flags the wording that tends to end in
-// disputes. This is pattern matching, not legal analysis: it points at phrases
-// worth reading twice. It cannot tell you how a market will resolve.
+// Reads a market's resolution rules and rates how likely the outcome is to be argued over.
+// This is pattern matching, not legal analysis, and it cannot tell you how a market will
+// resolve.
+//
+// The points below are not guesses. They were fitted to the dispute history of closed
+// Polymarket markets (most Jupiter Predict markets carry the same rule text) and checked
+// on markets the fit never saw: see research/rules-backtest.mjs and the README. What the
+// history shows is that single soft words matter little. What matters is how a market is
+// settled: by a score or a price feed (rarely disputed), or by someone judging whether an
+// event "counts" (often disputed).
 
 export type FindingLevel = 'good' | 'info' | 'warn' | 'risk'
 
@@ -42,7 +49,7 @@ const PATTERNS: Pattern[] = [
     id: 'consensus',
     re: /consensus of credible (reporting|sources)|credible (reporting|media|news)|widely reported|credible sources?/gi,
     level: 'risk',
-    weight: 3,
+    weight: 2,
     title: 'Decided by a judgment call on news reports',
     detail:
       'No single official figure settles this. Someone has to decide which reports count, and that is where most public disputes have started.',
@@ -51,7 +58,7 @@ const PATTERNS: Pattern[] = [
     id: 'discretion',
     re: /sole discretion|reserves? the right|at (its|their|the) (own )?discretion|will be (determined|decided) by (polymarket|kalshi|jupiter|the (team|platform|exchange))|additional clarification|may (issue|provide) (a )?clarification/gi,
     level: 'risk',
-    weight: 3,
+    weight: 2,
     title: 'The platform can decide or clarify later',
     detail:
       'The rules leave room for the operator to interpret the outcome or add clarifications after you have bought.',
@@ -59,8 +66,8 @@ const PATTERNS: Pattern[] = [
   {
     id: 'fallback',
     re: /another credible (source|resolution source)|other credible sources?|alternative (source|resolution source)|may (also )?be used|a different source/gi,
-    level: 'warn',
-    weight: 2,
+    level: 'info',
+    weight: 0,
     title: 'The source can be swapped',
     detail: 'If the named source is unavailable, a different one may be used. Two sources can disagree.',
   },
@@ -107,6 +114,18 @@ const TZ_RE =
 // Only a date used as a cutoff counts: "by March 31", "before June 1", "11:59 PM".
 const DATE_RE =
   /\b(by|before|until|through|between|no later than|prior to)\s+(?:[a-z]+,?\s+){0,3}?(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}|\b11:59\s?pm\b/i
+// How the market is settled. These carry most of the signal in the dispute history.
+const GAME_RE = /\b(overtime|extra time|innings?|forfeit|walkover|final score|the (game|match|fight|race|bout))\b/i
+const FEED_RE =
+  /\b(binance|coinbase|chainlink|pyth|coingecko|coinmarketcap|kraken|bybit|okx|candle|closing price|close price|opening price|settlement price)\b/i
+const COUNT_RE =
+  /\b(will|would|does|do|shall) not (qualify|count|be considered)\b|\b(will|would) (also )?(qualify|count)\b|\bqualif(y|ies|ying)\b|\bregardless of\b|\bdefined as\b/gi
+const SPEECH_RE = /\b(says?|mentions?|utters?)\b/gi
+const CONFIRM_RE = /\bconfirm(s|ed|ation)?\b|\bpublicly\b/gi
+const LONG_RULES = 1500
+// Score cut-offs, chosen on the earlier half of the dispute history only.
+const SOME_AT = 2
+const HIGH_AT = 4
 // News reports named as a backup to an official source, not as the only source.
 const BACKUP_RE = /\b(however|primary (resolution )?sources?|may also be used|will also be used|also be used|unavailable|not (been )?published)\b/i
 
@@ -164,12 +183,12 @@ export function analyzeRules(primary: string, secondary = ''): RulesReport {
     const sole = p.id === 'consensus' ? matches.find((m) => !BACKUP_RE.test(sentenceAt(text, m.index, true))) : undefined
     if (sole) quote = sentenceAt(text, sole.index)
     if (p.id === 'consensus' && !sole) {
-      // An official source comes first and reporting only fills in: a real but smaller risk.
-      for (const h of highlights.slice(-matches.length)) h.level = 'warn'
-      score += 2
+      // An official source comes first and reporting only fills in. The history shows no
+      // extra disputes for this on its own, so it is noted without adding to the score.
+      for (const h of highlights.slice(-matches.length)) h.level = 'info'
       findings.push({
         id: p.id,
-        level: 'warn',
+        level: 'info',
         title: 'News reports are the backup source',
         detail:
           'An official source comes first, but if it is silent or unclear the outcome falls back on someone judging which reports are credible.',
@@ -180,8 +199,7 @@ export function analyzeRules(primary: string, secondary = ''): RulesReport {
     // The backup wording is already covered by the finding above when it is the same sentence.
     if (p.id === 'fallback' && findings.some((f) => f.id === 'consensus' && f.quote === quote)) continue
 
-    // Repeated soft wording adds up, but only a little.
-    score += p.weight * (p.id === 'subjective' ? Math.min(matches.length, 2) : 1)
+    score += p.weight
     findings.push({ id: p.id, level: p.level, title: p.title, detail: p.detail, quote })
   }
 
@@ -205,10 +223,9 @@ export function analyzeRules(primary: string, secondary = ''): RulesReport {
       quote: sourceMatches.length ? sentenceAt(text, sourceMatches[0].index) : undefined,
     })
   } else if (!consensusOnly) {
-    score += 2
     findings.push({
       id: 'no-source',
-      level: 'warn',
+      level: 'info',
       title: 'No resolution source is named',
       detail: 'The rules do not say whose data or announcement settles the outcome.',
     })
@@ -217,10 +234,9 @@ export function analyzeRules(primary: string, secondary = ''): RulesReport {
   const hasDate = DATE_RE.test(text)
   const hasTz = TZ_RE.test(text)
   if (hasDate && !hasTz) {
-    score += 1
     findings.push({
       id: 'no-tz',
-      level: 'warn',
+      level: 'info',
       title: 'Deadline has no time zone',
       detail: 'A date without a time zone can be read as up to a day apart, which matters for events near the cutoff.',
     })
@@ -234,10 +250,9 @@ export function analyzeRules(primary: string, secondary = ''): RulesReport {
   }
 
   if (text.length < 260) {
-    score += 2
     findings.push({
       id: 'thin',
-      level: 'warn',
+      level: 'info',
       title: 'The rules are very short',
       detail: 'Short rules rarely cover delays, ties or missing data, so unusual outcomes are left open.',
     })
@@ -256,11 +271,89 @@ export function analyzeRules(primary: string, secondary = ''): RulesReport {
     })
   }
 
+  // How it is settled.
+  const first = (re: RegExp) => {
+    re.lastIndex = 0
+    const all = [...text.matchAll(re)]
+    for (const m of all) highlights.push({ start: m.index, end: m.index + m[0].length, level: 'warn' })
+    return all[0]
+  }
+  if (GAME_RE.test(text) || findings.some((f) => f.id === 'split')) {
+    score -= 4
+    findings.push({
+      id: 'settled-result',
+      level: 'good',
+      title: 'Settled by a result on the field',
+      detail: 'A final score or official result decides this. Markets like this are very rarely disputed.',
+    })
+  }
+  if (FEED_RE.test(text)) {
+    score -= 2
+    findings.push({
+      id: 'settled-feed',
+      level: 'good',
+      title: 'Settled by a price feed',
+      detail: 'A named price source decides this, so there is little to argue about.',
+    })
+  }
+  const count = first(COUNT_RE)
+  if (count) {
+    score += 3
+    findings.push({
+      id: 'count-list',
+      level: 'risk',
+      title: 'The rules list what does and does not count',
+      detail:
+        'When rules have to define what qualifies, real events often land between the lines. This is the strongest sign of a disputed outcome in past markets.',
+      quote: sentenceAt(text, count.index),
+    })
+  }
+  const speech = first(SPEECH_RE)
+  if (speech) {
+    score += 2
+    findings.push({
+      id: 'speech',
+      level: 'risk',
+      title: 'Depends on what someone says',
+      detail: 'Markets on exact words or statements are argued over more than any other kind.',
+      quote: sentenceAt(text, speech.index),
+    })
+  }
+  if (def || hasDate) {
+    score += 2
+    findings.push({
+      id: 'deadline',
+      level: 'warn',
+      title: 'Depends on a cut-off date',
+      detail: 'Whether something happened, and happened in time, is a common argument. Scores and price feeds do not have this problem.',
+    })
+  }
+  const confirm = first(CONFIRM_RE)
+  if (confirm) {
+    score += 1
+    findings.push({
+      id: 'confirm',
+      level: 'warn',
+      title: 'Needs to be confirmed or made public',
+      detail: 'Someone has to judge whether a confirmation or announcement is good enough.',
+      quote: sentenceAt(text, confirm.index),
+    })
+  }
+  if (text.length >= LONG_RULES) {
+    score += 1
+    findings.push({
+      id: 'long',
+      level: 'warn',
+      title: 'The rules are long',
+      detail: 'Long rules usually mean the outcome needed many conditions and clarifications.',
+    })
+  }
+
   const order: Record<FindingLevel, number> = { risk: 0, warn: 1, info: 2, good: 3 }
   findings.sort((a, b) => order[a.level] - order[b.level])
 
   return {
-    clarity: score >= 5 ? 'high' : score >= 2 ? 'some' : 'clear',
+    clarity: score >= HIGH_AT ? 'high' : score >= SOME_AT ? 'some' : 'clear',
     score,
     findings,
     highlights: mergeHighlights(highlights),

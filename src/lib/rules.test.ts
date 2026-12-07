@@ -17,6 +17,16 @@ const CONSENSUS_BACKUP = `This market will resolve according to the team that wi
 
 The primary resolution source will be official information from UEFA Champions League; however, a consensus of credible reporting may also be used.`
 
+const DEFINED_EVENT = `This market will resolve to "Yes" if there is an official ceasefire agreement between the two countries by June 30, 2027, 11:59 PM ET. Otherwise, this market will resolve to "No".
+
+A ceasefire is defined as a publicly announced and mutually agreed halt in military engagement. A humanitarian pause will not qualify. An agreement will count regardless of whether it has taken effect.
+
+The resolution source will be a consensus of credible reporting.`
+
+const GAME = `This market will resolve to the team that wins the game scheduled for March 3. If the game is postponed, this market will remain open. If the game is canceled entirely, this market will resolve 50-50.
+
+The primary resolution source will be official league information; however, a consensus of credible reporting may also be used.`
+
 describe('analyzeRules', () => {
   it('rates precise, sourced rules as clear', () => {
     const r = analyzeRules(CLEAR)
@@ -45,19 +55,55 @@ describe('analyzeRules', () => {
     expect(ids(CONSENSUS_ONLY)).not.toContain('no-source')
   })
 
-  it('rates short, consensus-only rules with an untimed deadline as high ambiguity', () => {
+  it('rates consensus-only rules tied to a cut-off date as high ambiguity', () => {
     const r = analyzeRules(CONSENSUS_ONLY)
     expect(r.clarity).toBe('high')
-    expect(ids(CONSENSUS_ONLY)).toEqual(expect.arrayContaining(['consensus', 'thin']))
+    expect(r.score).toBe(4)
+    expect(ids(CONSENSUS_ONLY)).toEqual(expect.arrayContaining(['consensus', 'deadline']))
   })
 
-  it('downgrades reporting to a warning when an official source comes first', () => {
+  it('notes short rules without scoring them', () => {
+    expect(find(CONSENSUS_ONLY, 'thin')?.level).toBe('info')
+  })
+
+  it('only notes reporting when an official source comes first', () => {
     const f = find(CONSENSUS_BACKUP, 'consensus')
-    expect(f?.level).toBe('warn')
+    expect(f?.level).toBe('info')
     expect(f?.title).toBe('News reports are the backup source')
     // The same sentence must not be counted twice as a swappable source.
     expect(ids(CONSENSUS_BACKUP)).not.toContain('fallback')
     expect(analyzeRules(CONSENSUS_BACKUP).clarity).toBe('some')
+  })
+
+  it('rates rules that define what counts, by a deadline, as high ambiguity', () => {
+    const r = analyzeRules(DEFINED_EVENT)
+    expect(r.clarity).toBe('high')
+    expect(ids(DEFINED_EVENT)).toEqual(expect.arrayContaining(['count-list', 'deadline', 'consensus']))
+    expect(find(DEFINED_EVENT, 'count-list')?.level).toBe('risk')
+  })
+
+  it('flags markets that depend on what someone says', () => {
+    const text = 'This market will resolve to "Yes" if the president says "tariff" during the address on March 3. Otherwise, this market will resolve to "No".'
+    expect(find(text, 'speech')?.level).toBe('risk')
+    expect(analyzeRules(text).clarity).toBe('high')
+  })
+
+  it('treats a game settled on the field as clear, even with reporting as a backup', () => {
+    const r = analyzeRules(GAME)
+    expect(r.clarity).toBe('clear')
+    expect(ids(GAME)).toContain('settled-result')
+    expect(r.score).toBeLessThan(0)
+  })
+
+  it('counts a price feed in favour of the rules', () => {
+    expect(ids(CLEAR)).toContain('settled-feed')
+  })
+
+  it('does not score a missing time zone or a missing source', () => {
+    const text = 'This market will resolve to "Yes" if the bill is signed by March 31, 2027.'
+    expect(find(text, 'no-tz')?.level).toBe('info')
+    expect(find(text, 'no-source')?.level).toBe('info')
+    expect(analyzeRules(text).score).toBe(2)
   })
 
   it('notes when edge cases are spelled out', () => {

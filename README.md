@@ -86,7 +86,41 @@ Checked end to end through the page on devnet: [flagging a market](https://explo
 - **Spread and slippage.** Spread is the gap between the midpoint and the best offer. Slippage is what you pay above the best offer because your order is larger than the first price level.
 - **Break-even.** Total cost divided by contracts bought. Each winning contract pays $1.
 - **Lock-up.** Return if you win, annualized to the market's close date, next to what the same money would earn at a 4% savings rate.
-- **Rules.** Pattern matching on the published rules text (`src/lib/rules.ts`). It flags wording such as "consensus of credible reporting", platform discretion, swappable sources, missing time zones and very short rules. It was tuned against 25 live markets.
+- **Rules.** Pattern matching on the published rules text (`src/lib/rules.ts`), scored with points fitted to real dispute history. See "How the rules rating was tested" below.
+
+## How the rules rating was tested
+
+The first version of the rules reader was a list of wording that looked risky. Before trusting it, it was tested against history, and it failed: across 7,801 closed events its overall rating did not predict which outcomes ended up disputed.
+
+So it was rebuilt from the data. Polymarket's public market list records whether each closed market's outcome was disputed on its oracle, and most Jupiter Predict markets carry the same rule text. `research/rules-backtest.mjs` runs the app's own reader over those rule texts and compares its rating with what happened. One market is counted per event, because markets in an event share a rule template.
+
+| Markets | Events | Rated Clear | Rated Some | Rated High |
+|---|---|---|---|---|
+| Fit period: closed before 1 July 2026, used to set the points | 5,357 | 0.6% disputed (25 of 4,395) | 8.2% (29 of 355) | 27.3% (166 of 607) |
+| Later period: closed from 1 July 2026 | 2,444 | 0.6% (10 of 1,813) | 0.4% (2 of 477) | 18.8% (29 of 154) |
+| Fresh markets: the next 6,000 by volume, never looked at | 4,301 | 0.4% (13 of 3,712) | 0.9% (3 of 343) | 11.0% (27 of 246) |
+
+On the fresh markets, rules rated High were disputed about 31 times as often as rules rated Clear (95% interval 16 to 60).
+
+What the history showed:
+
+- **How a market is settled matters most.** Markets settled by a result on the field were disputed 0.4% of the time. Markets whose rules have to list what does and does not count were disputed 24.8% of the time, against 1.2% without such a list.
+- **Markets on what someone says** were disputed in 20 of 24 cases. The sample is small, but nothing else comes close.
+- **News reports as the resolution source** go with more disputes: 7.0% against 2.5%.
+- **Several first guesses were wrong.** A missing time zone, very short rules and an unnamed source did not go with more disputes. They are still shown as notes, but no longer count toward the rating.
+
+Read it with these limits in mind:
+
+- A dispute is not proof the wording was vague. Some disputes are about timing or a bad proposal. This is a correlation across many markets, not a prediction for one.
+- Only the High rating separates reliably. Outside the fit period, Some was not clearly different from Clear.
+- The points were fitted on the earlier markets only, but the list of signals was chosen with the whole main sample in view. The fresh markets were not used for either.
+- The test uses Polymarket rule text. Markets from other sources may be worded differently. The platform-discretion pattern never appeared in the sample, so it is untested.
+
+To reproduce it (the script downloads about 20,000 public market records):
+
+```
+node research/rules-backtest.mjs main.json fresh.json
+```
 
 ## Demo walkthrough
 
@@ -98,7 +132,7 @@ Checked end to end through the page on devnet: [flagging a market](https://explo
 
 ## Limits
 
-- The rules reader is keyword based. It can miss ambiguity that needs real understanding of the event, and it can flag wording that is harmless in context.
+- The rules reader is keyword based. It can miss ambiguity that needs real understanding of the event, and it can flag wording that is harmless in context. Its rating was tested against dispute history, but that is a correlation across many markets, not a forecast for one.
 - The fee model is fitted to observed fills, not published by Jupiter, and could change.
 - The order book is a snapshot refreshed every 20 seconds. Prices can move before you trade.
 - Order placement follows Jupiter's documented flow and was tested end to end against simulated responses. It has not yet been run with real funds.
@@ -122,10 +156,10 @@ Optional: set `VITE_JUP_API_KEY` in a `.env.local` file to use your own Jupiter 
 npm test
 ```
 
-51 tests cover the parts a wrong answer would hurt most:
+57 tests cover the parts a wrong answer would hurt most:
 
 - **Cost math** (`src/lib/quote.test.ts`): turning the order book into offers, filling an order level by level, the fee formula checked against a real fill, break-even, thin books, selling back, and the lock-up comparison.
-- **Rules reader** (`src/lib/rules.test.ts`): rule wording modelled on live markets, covering news consensus as the only source versus a backup source, platform discretion, missing time zones, and vague wording.
+- **Rules reader** (`src/lib/rules.test.ts`): rule wording modelled on live markets, covering rules that define what counts, markets on what someone says, games settled on the field, price feeds, news consensus as the only source versus a backup source, and platform discretion. The reader's rating is also measured against real dispute history, as described above.
 - **Solana code** (`src/lib/solana.test.ts`): the hand-written address encoding, program address derivation and transaction building, each checked against `@solana/web3.js`, the reference library.
 
 A separate live check runs against the deployed program on devnet (`program/devnet.test.ts`). It flags a market, reads the flag back, confirms that a second flag and an unknown reason are refused, and withdraws the flag:

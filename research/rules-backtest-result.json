@@ -1,0 +1,244 @@
+{
+ "ranOn": "2026-12-07",
+ "split": "2026-07-01",
+ "fit": {
+  "events": 5357,
+  "disputed": 220,
+  "groups": {
+   "clear": {
+    "n": 4395,
+    "disputed": 25
+   },
+   "some": {
+    "n": 355,
+    "disputed": 29
+   },
+   "high": {
+    "n": 607,
+    "disputed": 166
+   }
+  },
+  "highVsClear": {
+   "rr": 48.08,
+   "lo": 31.85,
+   "hi": 72.58
+  }
+ },
+ "later": {
+  "events": 2444,
+  "disputed": 41,
+  "groups": {
+   "clear": {
+    "n": 1813,
+    "disputed": 10
+   },
+   "some": {
+    "n": 477,
+    "disputed": 2
+   },
+   "high": {
+    "n": 154,
+    "disputed": 29
+   }
+  },
+  "highVsClear": {
+   "rr": 34.14,
+   "lo": 16.96,
+   "hi": 68.73
+  }
+ },
+ "fresh": {
+  "events": 4301,
+  "disputed": 43,
+  "groups": {
+   "clear": {
+    "n": 3712,
+    "disputed": 13
+   },
+   "some": {
+    "n": 343,
+    "disputed": 3
+   },
+   "high": {
+    "n": 246,
+    "disputed": 27
+   }
+  },
+  "highVsClear": {
+   "rr": 31.34,
+   "lo": 16.38,
+   "hi": 59.97
+  }
+ },
+ "findings": {
+  "confirm": {
+   "n": 225,
+   "disputed": 75,
+   "ratio": {
+    "rr": 11.8,
+    "lo": 9.24,
+    "hi": 15.07
+   }
+  },
+  "consensus": {
+   "n": 1933,
+   "disputed": 136,
+   "ratio": {
+    "rr": 2.87,
+    "lo": 2.2,
+    "hi": 3.74
+   }
+  },
+  "count-list": {
+   "n": 670,
+   "disputed": 166,
+   "ratio": {
+    "rr": 21.5,
+    "lo": 15.99,
+    "hi": 28.92
+   }
+  },
+  "deadline": {
+   "n": 1674,
+   "disputed": 194,
+   "ratio": {
+    "rr": 16.42,
+    "lo": 10.95,
+    "hi": 24.62
+   }
+  },
+  "default": {
+   "n": 1439,
+   "disputed": 169,
+   "ratio": {
+    "rr": 9.02,
+    "lo": 6.64,
+    "hi": 12.27
+   }
+  },
+  "early": {
+   "n": 47,
+   "disputed": 4,
+   "ratio": {
+    "rr": 2.09,
+    "lo": 0.81,
+    "hi": 5.39
+   }
+  },
+  "edge": {
+   "n": 4300,
+   "disputed": 41,
+   "ratio": {
+    "rr": 0.06,
+    "lo": 0.04,
+    "hi": 0.08
+   }
+  },
+  "fallback": {
+   "n": 110,
+   "disputed": 12,
+   "ratio": {
+    "rr": 2.75,
+    "lo": 1.59,
+    "hi": 4.77
+   }
+  },
+  "long": {
+   "n": 354,
+   "disputed": 40,
+   "ratio": {
+    "rr": 3.14,
+    "lo": 2.27,
+    "hi": 4.35
+   }
+  },
+  "no-source": {
+   "n": 2560,
+   "disputed": 18,
+   "ratio": {
+    "rr": 0.1,
+    "lo": 0.06,
+    "hi": 0.16
+   }
+  },
+  "no-tz": {
+   "n": 68,
+   "disputed": 1,
+   "ratio": {
+    "rr": 0.36,
+    "lo": 0.05,
+    "hi": 2.5
+   }
+  },
+  "settled-feed": {
+   "n": 378,
+   "disputed": 9,
+   "ratio": {
+    "rr": 0.56,
+    "lo": 0.29,
+    "hi": 1.09
+   }
+  },
+  "settled-result": {
+   "n": 4158,
+   "disputed": 18,
+   "ratio": {
+    "rr": 0.03,
+    "lo": 0.02,
+    "hi": 0.04
+   }
+  },
+  "source": {
+   "n": 2331,
+   "disputed": 90,
+   "ratio": {
+    "rr": 0.9,
+    "lo": 0.69,
+    "hi": 1.17
+   }
+  },
+  "speech": {
+   "n": 24,
+   "disputed": 20,
+   "ratio": {
+    "rr": 22.22,
+    "lo": 17.75,
+    "hi": 27.82
+   }
+  },
+  "split": {
+   "n": 3509,
+   "disputed": 14,
+   "ratio": {
+    "rr": 0.04,
+    "lo": 0.02,
+    "hi": 0.06
+   }
+  },
+  "subjective": {
+   "n": 285,
+   "disputed": 16,
+   "ratio": {
+    "rr": 1.4,
+    "lo": 0.85,
+    "hi": 2.29
+   }
+  },
+  "thin": {
+   "n": 14,
+   "disputed": 0,
+   "ratio": null
+  },
+  "tz": {
+   "n": 762,
+   "disputed": 167,
+   "ratio": {
+    "rr": 19,
+    "lo": 14.09,
+    "hi": 25.63
+   }
+  }
+ },
+ "from": "2025-03-30",
+ "to": "2026-12-07"
+}

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { FindingLevel, RulesReport } from '../lib/rules'
+import { RULES_EVIDENCE, disputeRate } from '../lib/rulesEvidence'
 
 const LEVEL_LABEL: Record<FindingLevel, string> = {
   risk: 'Dispute risk',
@@ -81,7 +82,13 @@ export function RulesPanel({ report, sideLabel }: { report: RulesReport; sideLab
         </div>
       </div>
       <p className="footnote">
-        Automated reading of the published rules. It flags wording, it does not predict how the market will resolve.
+        Automated reading of the published rules. Checked against history: across {RULES_EVIDENCE.markets.toLocaleString('en-US')} past
+        markets it was never tuned on, rules rated High ambiguity were disputed {disputeRate(RULES_EVIDENCE.high)} of the time and rules
+        rated Clear {disputeRate(RULES_EVIDENCE.clear)}.{' '}
+        <a href={RULES_EVIDENCE.url} target="_blank" rel="noreferrer noopener">
+          How it was tested
+        </a>
+        . It rates the wording. It does not predict how this market will resolve.
       </p>
     </section>
   )
