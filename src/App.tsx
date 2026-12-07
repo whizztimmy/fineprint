@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Browser } from './components/Browser'
+import { MarketView } from './components/MarketView'
+import { Positions } from './components/Positions'
+import { WalletButton } from './components/WalletButton'
+import { useDebounced, useEvent, useEvents } from './hooks'
+
+type View = 'trade' | 'positions'
+
+interface Route {
+  view: View
+  eventId: string | null
+  marketId: string | null
+  wallet: string | null
+}
+
+function readUrl(): Route {
+  const p = new URLSearchParams(window.location.search)
+  return {
+    view: p.get('view') === 'positions' ? 'positions' : 'trade',
+    eventId: p.get('event'),
+    marketId: p.get('market'),
+    // The wallet being checked is kept out of the URL on purpose, so it never lands in history or logs.
+    wallet: null,
+  }
+}
+
+export default function App() {
+  const [category, setCategory] = useState('all')
+  const [query, setQuery] = useState('')
+  const [route, setRoute] = useState<Route>(readUrl)
+  const [showList, setShowList] = useState(false)
+
+  const events = useEvents(category, useDebounced(query, 350))
+  const event = useEvent(route.eventId)
+
+  // Land on the busiest market so the first screen is never empty.
+  const firstEventId = events.data?.[0]?.eventId
+  useEffect(() => {
+    if (firstEventId) setRoute((r) => (r.eventId ? r : { ...r, eventId: firstEventId }))
+  }, [firstEventId])
+
+  useEffect(() => {
+    const p = new URLSearchParams()
+    if (route.view === 'positions') {
+      p.set('view', 'positions')
+    } else {
+      if (route.eventId) p.set('event', route.eventId)
+      if (route.marketId) p.set('market', route.marketId)
+    }
+    window.history.replaceState(null, '', p.toString() ? `?${p}` : window.location.pathname)
+  }, [route])
+
+  const selectEvent = useCallback((eventId: string) => {
+    setRoute((r) => ({ ...r, view: 'trade', eventId, marketId: null }))
+    setShowList(false)
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  const selectMarket = useCallback((marketId: string) => {
+    setRoute((r) => (r.marketId === marketId ? r : { ...r, marketId }))
+  }, [])
+
+  const openMarket = useCallback((eventId: string, marketId: string) => {
+    setRoute((r) => ({ ...r, view: 'trade', eventId, marketId }))
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  const setView = (view: View) => {
+    setRoute((r) => ({ ...r, view }))
+    setShowList(false)
+    window.scrollTo({ top: 0 })
+  }
+
+  const checkWallet = useCallback((wallet: string | null) => {
+    setRoute((r) => ({ ...r, view: 'positions', wallet }))
+  }, [])
+
+  const onTrade = route.view === 'trade'
+
+  return (
+    <div className={'app' + (showList && onTrade ? ' show-list' : '') + (onTrade ? '' : ' no-browser')}>
+      <header className="topbar">
+        <a className="brand" href={window.location.pathname}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" />
+            <path d="M8 9h8M8 12.5h8M8 16h4.5" stroke="#f6f5f1" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          <span className="brand-name">Fineprint</span>
+        </a>
+        <nav className="nav" aria-label="Sections">
+          <button className={onTrade ? 'is-on' : ''} onClick={() => setView('trade')} aria-current={onTrade ? 'page' : undefined}>
+            Check a trade
+          </button>
+          <button className={onTrade ? '' : 'is-on'} onClick={() => setView('positions')} aria-current={onTrade ? undefined : 'page'}>
+            My positions
+          </button>
+        </nav>
+        <p className="source">
+          <span className="live-dot" /> Live from Jupiter Predict on Solana
+        </p>
+        {onTrade && (
+          <button className="list-toggle" onClick={() => setShowList((v) => !v)} aria-expanded={showList}>
+            {showList ? 'Close' : 'Markets'}
+          </button>
+        )}
+        <WalletButton onCheckPositions={checkWallet} />
+      </header>
+
+      <div className="layout">
+        {onTrade && (
+          <Browser
+            events={events}
+            category={category}
+            onCategory={setCategory}
+            query={query}
+            onQuery={setQuery}
+            selectedId={route.eventId}
+            onSelect={selectEvent}
+          />
+        )}
+        <main className="main">
+          {!onTrade && <Positions address={route.wallet} onAddress={checkWallet} onOpenMarket={openMarket} />}
+          {onTrade && event.error && (
+            <div className="empty">
+              <h2>Could not load this market</h2>
+              <p>{event.error}</p>
+            </div>
+          )}
+          {onTrade && !event.error && !event.data && (
+            <div className="market is-loading" aria-busy="true">
+              <span className="sk sk-eyebrow" />
+              <span className="sk sk-h1" />
+              <span className="sk sk-block" />
+              <span className="sk sk-block" />
+            </div>
+          )}
+          {onTrade && event.data && (
+            <MarketView key={event.data.eventId} event={event.data} marketId={route.marketId} onMarket={selectMarket} />
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}

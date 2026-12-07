@@ -1,0 +1,97 @@
+# Fineprint
+
+Read the fine print before you bet. Fineprint is a pre-trade and portfolio check for prediction markets on Solana. It shows what a trade on Jupiter Predict really costs, what it really returns, how clearly the market's rules are written, and what the positions in any Solana wallet would actually sell for today.
+
+**Live demo:** https://whizztimmy.github.io/fineprint/
+
+Built for the Solana "Perps and Prediction Markets" hackathon (December 2026). Everything in this repository was written during the hackathon.
+
+## The problem
+
+Published research on prediction markets keeps finding the same things:
+
+- Between two thirds and four fifths of trading wallets lose money.
+- Fees, spreads and thin order books take more than the headline price suggests.
+- Money is locked for months for returns a savings account would beat.
+- The biggest public disputes come from vague resolution rules, not from bad luck.
+
+A trader sees one number before buying: the price. Fineprint shows the rest.
+
+## What it does
+
+### 1. Check a trade
+
+Pick a market, a side and an amount. Fineprint runs six checks against the live order book:
+
+| Check | Question it answers |
+| --- | --- |
+| Liquidity | Can the book fill my order, and how far does my order move the price? |
+| Cost to enter | How much of my money goes to fees, spread and slippage? |
+| Cost to exit | If I change my mind and sell straight back, what do I lose? |
+| Break-even | How often do I need to be right, compared with what the market says? |
+| Lock-up | How long is my money tied up, and what is the yearly return if I win? |
+| Rules | Is the resolution wording clear, or could it be read more than one way? |
+
+The rules panel shows the published rules in full with the flagged phrases highlighted, so you can read the exact wording yourself.
+
+### 2. Check a wallet
+
+Paste any Solana wallet address, or connect your own wallet. Fineprint reads that wallet's open prediction positions and, for each one, works out:
+
+- what you paid, including fees already charged
+- the value a portfolio screen quotes
+- the cash you would actually receive selling into today's order book, after fees
+- whether the market's rules carry dispute risk
+
+Each position links to its account on Solscan. No wallet of your own is needed to try it: one click loads the most recent public trader on Jupiter.
+
+### 3. Place the trade
+
+With a Solana wallet connected, you can place the trade you just checked. Fineprint asks Jupiter to build the order, shows Jupiter's own figures next to its estimate along with any checks that failed, and hands the transaction to your wallet to sign. The order is then filled by Jupiter's keepers and settled on Solana.
+
+## Why Solana
+
+- **Positions are Solana accounts.** The wallet check reads positions that live on-chain and links each one to Solscan.
+- **Fees are measured from Solana transactions.** Jupiter's documentation publishes a fee table, but real filled orders do not follow it. Fineprint's fee model was fitted to actual fills from Jupiter's history endpoint, each one a Solana transaction. On a 97 cent contract the documented fee is about 0.2% and the real fee is about 2.2%, which turns an apparent 3% return into less than 1%.
+- **Wallets connect through the Wallet Standard.** Phantom, Solflare, Backpack and other Solana wallets work without a wallet library being bundled.
+- **Orders settle on Solana.** Trades are built by Jupiter's Prediction API, signed in the user's wallet and executed on-chain.
+- **Speed and cost make the check worth doing.** Solana's low fees mean the costs that matter are the ones Fineprint shows: protocol fee, venue fee, spread and slippage.
+
+## How the numbers are worked out
+
+- **Fill price.** A bid for the other side at price `p` is an offer for your side at `1 - p`. Fineprint walks those offers from the cheapest until your amount is spent.
+- **Fees.** `2% of the trade value + 5% x contracts x price x (1 - price)`. This was fitted to real filled orders. A few markets charge a lower venue rate, so the figure is an upper estimate. When a wallet is connected, the order dialog shows Jupiter's own fee for that exact order. See `src/lib/quote.ts`.
+- **Spread and slippage.** Spread is the gap between the midpoint and the best offer. Slippage is what you pay above the best offer because your order is larger than the first price level.
+- **Break-even.** Total cost divided by contracts bought. Each winning contract pays $1.
+- **Lock-up.** Return if you win, annualized to the market's close date, next to what the same money would earn at a 4% savings rate.
+- **Rules.** Pattern matching on the published rules text (`src/lib/rules.ts`). It flags wording such as "consensus of credible reporting", platform discretion, swappable sources, missing time zones and very short rules. It was tuned against 25 live markets.
+
+## Demo walkthrough
+
+1. Open "Largest Company end of December 2026?" and pick the favourite at about 97 cents. It looks like a safe 3%. Fineprint shows the fees take most of it, the break-even is above 99%, and the rules rest on a "consensus of credible reporting".
+2. Change the amount to $2,500 on a thinner market and watch slippage and exit cost grow.
+3. Open "My positions" and load the most recent trader. Compare the quoted value with what the positions would sell for.
+4. Connect a wallet and open "Place this trade" to see Jupiter's order next to the estimate.
+
+## Limits
+
+- The rules reader is keyword based. It can miss ambiguity that needs real understanding of the event, and it can flag wording that is harmless in context.
+- The fee model is fitted to observed fills, not published by Jupiter, and could change.
+- The order book is a snapshot refreshed every 20 seconds. Prices can move before you trade.
+- Order placement follows Jupiter's documented flow and was tested end to end against simulated responses. It has not yet been run with real funds.
+- Jupiter does not accept prediction orders from some regions, including the United States, South Korea and Australia.
+- Jupiter's API is in beta and is used here without an API key, which is rate limited.
+- This is a cost and rules checker, not financial advice.
+
+## Run it
+
+```
+npm install
+npm run dev
+```
+
+Optional: set `VITE_JUP_API_KEY` in a `.env.local` file to use your own Jupiter API key for higher rate limits.
+
+## Built with
+
+Open-source components: React, TypeScript, Vite, and the Inter and Newsreader typefaces (via Fontsource). Market data, order building and execution come from the Jupiter Prediction Market API. There is no backend.
