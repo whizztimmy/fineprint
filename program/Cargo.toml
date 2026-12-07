@@ -1,0 +1,22 @@
+[package]
+name = "fineprint_flags"
+version = "0.1.0"
+edition = "2021"
+description = "Fineprint rule flags: a public record of prediction markets whose rules a trader found unclear"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+path = "lib.rs"
+
+[features]
+default = []
+idl-build = ["anchor-lang/idl-build"]
+
+[dependencies]
+anchor-lang = "1.2.2"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+opt-level = "z"

@@ -1,0 +1,56 @@
+name: Flags program
+
+# Builds the Solana program in program/ and, when asked, deploys it to devnet.
+# Run by hand from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: "Program format version to build (leave empty for the toolchain default)"
+        required: false
+        default: ""
+      deploy:
+        description: "Deploy to devnet after building"
+        type: boolean
+        default: false
+
+jobs:
+  program:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Solana CLI
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Toolchain versions
+        run: |
+          solana --version
+          cargo build-sbf --version
+          cargo build-sbf --help | grep -i -B1 -A6 "arch" || true
+
+      - name: Build
+        working-directory: program
+        run: |
+          if [ -n "${{ inputs.arch }}" ]; then
+            cargo build-sbf --arch "${{ inputs.arch }}"
+          else
+            cargo build-sbf
+          fi
+          ls -la target/deploy
+
+      - name: Program format version
+        working-directory: program
+        run: |
+          python3 - <<'PY'
+          import struct
+          data = open('target/deploy/fineprint_flags.so', 'rb').read()
+          print('size', len(data), 'bytes; format version (e_flags)', struct.unpack_from('<I', data, 48)[0])
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fineprint_flags
+          path: program/target/deploy/fineprint_flags.so
