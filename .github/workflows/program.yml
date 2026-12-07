@@ -81,7 +81,9 @@ jobs:
           if [ -n "$CURRENT" ] && [ "$NEW" -gt "$CURRENT" ]; then
             solana program extend "$PROGRAM_ID" $((NEW - CURRENT))
           fi
-          solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --use-rpc --max-sign-attempts 60 \
-            || solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --max-sign-attempts 60
+          # Sending straight to the validators is the quick way. Going through the public RPC is the fallback:
+          # on devnet it has taken close to an hour before giving up.
+          solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --max-sign-attempts 60 \
+            || solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --use-rpc --max-sign-attempts 60
           solana program show "$PROGRAM_ID"
           echo "balance after: $(solana balance)"
