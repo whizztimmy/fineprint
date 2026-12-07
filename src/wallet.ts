@@ -102,11 +102,11 @@ export async function disconnectWallet(): Promise<void> {
 }
 
 /** Asks the connected wallet to sign a serialized transaction. The wallet shows it to the user first. */
-export async function signTransaction(transaction: Uint8Array): Promise<Uint8Array> {
+export async function signTransaction(transaction: Uint8Array, chain: string = SOLANA_MAINNET): Promise<Uint8Array> {
   const { wallet, account } = state
   if (!wallet || !account) throw new Error('Connect a wallet first.')
   const feature = wallet.features[SIGN_TX] as SignTransactionFeature
-  const [result] = await feature.signTransaction({ account, transaction, chain: SOLANA_MAINNET })
+  const [result] = await feature.signTransaction({ account, transaction, chain })
   if (!result?.signedTransaction) throw new Error('The wallet did not return a signed transaction.')
   return result.signedTransaction
 }

@@ -18,6 +18,8 @@ import {
 import { lockup, quoteBuy, type Check, type Quote, type Side } from '../lib/quote'
 import { analyzeRules } from '../lib/rules'
 import { useWallet } from '../wallet'
+import { flagsEnabled } from '../flags'
+import { FlagsPanel } from './FlagsPanel'
 import { OrderDialog } from './OrderDialog'
 import { RulesPanel } from './RulesPanel'
 
@@ -195,6 +197,8 @@ export function MarketView({ event, marketId, onMarket }: Props) {
       )}
 
       <RulesPanel report={rules} sideLabel={labels[side]} />
+
+      {flagsEnabled && <FlagsPanel key={market.marketId} marketId={market.marketId} />}
 
       <footer className="market-foot">
         {quote && checks && (

@@ -1817,3 +1817,90 @@ button.event-row:hover {
 .order-summary .row:first-child {
   border-top: 0;
 }
+
+/* Flags from traders */
+
+.flags {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.flags .card-head {
+  margin-bottom: 0;
+}
+
+.flags-count {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.flags-count strong {
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.flags-count span {
+  color: var(--ink-2);
+}
+
+.flag-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+
+.flag-reason {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flag-reason select {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.flag-reason select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.flag-mine {
+  flex: 1 1 260px;
+  align-self: center;
+}
+
+.flags-retry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.flags .footnote {
+  margin-top: 0;
+}
