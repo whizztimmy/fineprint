@@ -74,6 +74,13 @@ jobs:
           echo "payer $(solana address), balance $(solana balance)"
           echo "program $PROGRAM_ID"
           grep -q "declare_id!(\"$PROGRAM_ID\")" lib.rs || { echo "declare_id! in lib.rs does not match the program key"; exit 1; }
+          # An upgrade larger than the deployed program needs the program's account made bigger first.
+          CURRENT=$(solana program show "$PROGRAM_ID" 2>/dev/null | awk '/Data Length/ {print $3}')
+          NEW=$(stat -c %s target/deploy/fineprint_flags.so)
+          echo "deployed size: ${CURRENT:-none}, new size: $NEW"
+          if [ -n "$CURRENT" ] && [ "$NEW" -gt "$CURRENT" ]; then
+            solana program extend "$PROGRAM_ID" $((NEW - CURRENT))
+          fi
           solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --use-rpc --max-sign-attempts 60 \
             || solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --max-sign-attempts 60
           solana program show "$PROGRAM_ID"
