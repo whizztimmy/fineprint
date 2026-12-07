@@ -1781,6 +1781,40 @@ button.event-row:hover {
   }
 }
 
+/* Phones: shorter labels so the top bar fits on one line. */
+
+.narrow-only {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .wide-only {
+    display: none;
+  }
+  .narrow-only {
+    display: inline;
+  }
+  .topbar {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 350px) {
+  .topbar {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .nav button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .list-toggle,
+  .wallet-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+
 /* Order review */
 
 .order-summary {

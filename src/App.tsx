@@ -90,10 +90,11 @@ export default function App() {
         </a>
         <nav className="nav" aria-label="Sections">
           <button className={onTrade ? 'is-on' : ''} onClick={() => setView('trade')} aria-current={onTrade ? 'page' : undefined}>
-            Check a trade
+            Check<span className="wide-only"> a trade</span>
           </button>
           <button className={onTrade ? '' : 'is-on'} onClick={() => setView('positions')} aria-current={onTrade ? undefined : 'page'}>
-            My positions
+            <span className="wide-only">My positions</span>
+            <span className="narrow-only">Positions</span>
           </button>
         </nav>
         <p className="source">

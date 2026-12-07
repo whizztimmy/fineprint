@@ -31,7 +31,9 @@ export function WalletButton({ onCheckPositions }: { onCheckPositions: (address:
         ) : connecting ? (
           'Connecting...'
         ) : (
-          'Connect wallet'
+          <span>
+            Connect<span className="wide-only"> wallet</span>
+          </span>
         )}
       </button>
 
