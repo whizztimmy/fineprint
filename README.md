@@ -1,6 +1,6 @@
 # Fineprint
 
-Read the fine print before you bet. Fineprint is a pre-trade and portfolio check for prediction markets on Solana. It shows what a trade on Jupiter Predict really costs, what it really returns, how clearly the market's rules are written, and what the positions in any Solana wallet would actually sell for today. Traders can also flag unclear rules on-chain, through a small Solana program written for this hackathon.
+Read the fine print before you bet. Fineprint is a pre-trade and portfolio check for prediction markets and perps on Solana. It shows what a trade on Jupiter Predict really costs, what it really returns, how clearly the market's rules are written, and what the positions in any Solana wallet would actually sell for today. For Jupiter Perps it shows what a leveraged position costs, where it is liquidated, and how often recent prices would have liquidated it. Traders can also flag unclear rules on-chain, through a small Solana program written for this hackathon.
 
 **Live demo:** https://whizztimmy.github.io/fineprint/
 
@@ -15,11 +15,13 @@ Published research on prediction markets keeps finding the same things:
 - Money is locked for months for returns a savings account would beat.
 - The biggest public disputes come from vague resolution rules, not from bad luck.
 
+Perps hide their costs the same way. The fee is quoted as 0.06% of the position, but the position is many times the money you put in, and the price only has to touch the liquidation level once.
+
 A trader sees one number before buying: the price. Fineprint shows the rest.
 
 ## What it does
 
-### 1. Check a trade
+### 1. Check a prediction
 
 Pick a market, a side and an amount. Fineprint runs six checks against the live order book:
 
@@ -34,7 +36,26 @@ Pick a market, a side and an amount. Fineprint runs six checks against the live 
 
 The rules panel shows the published rules in full with the flagged phrases highlighted, so you can read the exact wording yourself.
 
-### 2. Check a wallet
+### 2. Check a perp
+
+Pick SOL, ETH or BTC on Jupiter Perps, a direction, an amount, a leverage and how long you plan to hold. Fineprint runs six checks against the live price and borrow rate:
+
+| Check | Question it answers |
+| --- | --- |
+| Liquidation | How far can the price move against me, and how often did it move that far in the last six weeks? |
+| Cost to get in and out | What do the open and close fees take, as a share of the money I put in? |
+| Cost of holding | What do borrow fees add over the time I plan to hold? |
+| Move you need | How far must the price move my way before I make anything? |
+| Position size | Can the pool take the position, and does its size add price impact? |
+| Jupiter's own quote | Does Jupiter's own quote for this exact position agree with these numbers? |
+
+The last check is live. For every position, the page asks Jupiter's API for its own quote and compares the liquidation distance. No wallet is named in that request, so Jupiter returns numbers only and there is nothing to sign.
+
+The history panel replays the same position from the start of every hour in the last six weeks or so, and shows how many would have been liquidated before the end, how many survived but ended behind after fees, and how many ended ahead. Example from 7 December 2026: $100 long on SOL at 50x, held for a week, was liquidated in 99% of those periods, and fees alone took 18% of the $100.
+
+This screen only checks. It places no perp order and needs no wallet.
+
+### 3. Check a wallet
 
 Paste any Solana wallet address, or connect your own wallet. Fineprint reads that wallet's open prediction positions and, for each one, works out:
 
@@ -45,7 +66,7 @@ Paste any Solana wallet address, or connect your own wallet. Fineprint reads tha
 
 Each position links to its account on Solscan. No wallet of your own is needed to try it: one click loads the most recent public trader on Jupiter.
 
-### 3. Place the trade
+### 4. Place the trade
 
 With a Solana wallet connected, you can place the trade you just checked. No order can go out by accident, because there are two deliberate steps:
 
@@ -54,7 +75,7 @@ With a Solana wallet connected, you can place the trade you just checked. No ord
 
 The order is then filled by Jupiter's keepers and settled on Solana. If the wallet does not hold enough USDC, the review still opens and says so.
 
-### 4. Flag the rules, on-chain
+### 5. Flag the rules, on-chain
 
 The rules reader is automatic, so it can miss things a person would catch. Under the rules, Fineprint shows flags raised by traders who read them and found a problem: how many wallets flagged the market, and why.
 
@@ -76,6 +97,7 @@ Checked end to end through the page on devnet: [flagging a market](https://explo
 - **Positions are Solana accounts.** The wallet check reads positions that live on-chain and links each one to Solscan.
 - **Fees are measured from Solana transactions.** Jupiter's documentation publishes a fee table, but real filled orders do not follow it. Fineprint's fee model was fitted to actual fills from Jupiter's history endpoint, each one a Solana transaction. On a 97 cent contract the documented fee is about 0.2% and the real fee is about 2.2%, which turns an apparent 3% return into less than 1%.
 - **Wallets connect through the Wallet Standard.** Phantom, Solflare, Backpack and other Solana wallets work without a wallet library being bundled. The transactions for the flags program are also built by hand (`src/lib/solana.ts`), so no Solana library ships with the page.
+- **Both markets in the hackathon title run on Solana.** Jupiter Predict and Jupiter Perps settle there, so one page can check a prediction, a perp and a wallet with no account and no backend.
 - **Orders settle on Solana.** Trades are built by Jupiter's Prediction API, signed in the user's wallet and executed on-chain.
 - **Speed and cost make the check worth doing.** Solana's low fees mean the costs that matter are the ones Fineprint shows: trading fees, spread and slippage.
 
@@ -86,6 +108,9 @@ Checked end to end through the page on devnet: [flagging a market](https://explo
 - **Spread and slippage.** Spread is the gap between the midpoint and the best offer. Slippage is what you pay above the best offer because your order is larger than the first price level.
 - **Break-even.** Total cost divided by contracts bought. Each winning contract pays $1.
 - **Lock-up.** Return if you win, annualized to the market's close date, next to what the same money would earn at a 4% savings rate.
+- **Perp size and fees.** Jupiter shrinks the position by the opening fees first: `size = deposit x leverage x (1 - leverage x fee rate)`. The fee rate is 0.06% plus a price impact fee of at least 0.01%, charged on the position to open and again to close. The borrow fee is the pool's hourly rate times the position, for every hour held.
+- **Perp liquidation.** A position is liquidated when collateral, less the close fee and the borrow fees so far, falls below `size / 500`. The distance to that point, as a share of the entry price, is `(collateral - close fee - borrow fees - size / 500) / size`. These rules come from Jupiter's documentation and were checked against seven quotes from Jupiter's API from 2x to 250x (`src/lib/perps.test.ts`): the liquidation price matched within 0.02% of the entry price each time.
+- **Perp history.** Hourly candles for the last 1,000 hours. A period counts as liquidated if any hour's low (for a long) or high (for a short) reaches the liquidation level, which moves closer each hour as borrow fees add up.
 - **Rules.** Pattern matching on the published rules text (`src/lib/rules.ts`), scored with points fitted to real dispute history. See "How the rules rating was tested" below.
 
 ## How the rules rating was tested
@@ -126,9 +151,10 @@ node research/rules-backtest.mjs main.json fresh.json
 
 1. Open "Largest Company end of December 2026?" and pick the favourite at about 97 cents. It looks like a safe 3%. Fineprint shows the fees take most of it, the break-even is above 99%, and the rules rest on a "consensus of credible reporting".
 2. Change the amount to $2,500 on a thinner market and watch slippage and exit cost grow.
-3. Open "My positions" and load the most recent trader. Compare the quoted value with what the positions would sell for.
-4. Connect a wallet and open "Review trade" to see the confirmation screen, with Jupiter's order next to the estimate.
-5. Scroll to "Flags on these rules" under the resolution rules to see flags read from the Solana program. With a wallet holding a little devnet SOL, pick a reason and flag the market.
+3. Open "Check a perp". Leave it on SOL, $100, 10x, 1 day, then press 50x and 1 week. Watch the fees go from under 2% of your money to about 18%, and the share of past weeks that ended in liquidation go to nearly all of them. The last check shows Jupiter's own liquidation figure next to Fineprint's.
+4. Open "My positions" and load the most recent trader. Compare the quoted value with what the positions would sell for.
+5. Connect a wallet and open "Review trade" to see the confirmation screen, with Jupiter's order next to the estimate.
+6. Scroll to "Flags on these rules" under the resolution rules to see flags read from the Solana program. With a wallet holding a little devnet SOL, pick a reason and flag the market.
 
 ## Limits
 
@@ -139,6 +165,11 @@ node research/rules-backtest.mjs main.json fresh.json
 - Jupiter does not accept prediction orders from some regions, including the United States, South Korea and Australia.
 - Jupiter's API is in beta and is used here without an API key, which is rate limited.
 - Rule flags run on devnet, not mainnet. A flag is one wallet's opinion and wallets are free to create, so a flag count is a signal to read the rules more carefully, not proof. To make empty wallets easy to spot, the panel shows how many flagging wallets hold a position in that market on Jupiter.
+- The perps check does not place orders. It covers SOL, ETH and BTC on Jupiter Perps only.
+- Perp prices, borrow rates and quotes come from the API behind Jupiter's own perps page. It needs no key but is not a documented public API, so it could change or limit requests. If the quote cannot be loaded, the page says so and shows its own maths alone.
+- The borrow rate changes every hour. The holding cost assumes the current rate for the whole period.
+- A long funded with USDC is swapped into the asset first, which makes Jupiter's position about 0.1% to 0.2% smaller than shown here. The liquidation distance is not affected.
+- The perp history uses hourly Binance spot candles (Coinbase if Binance is unreachable, which gives about 12 days). Jupiter liquidates on its own oracle price, which can differ slightly, and a move inside one hour is only seen through that hour's high and low. The periods overlap, so the percentages describe what recent prices would have done. They are not odds for the next trade.
 - This is a cost and rules checker, not financial advice.
 
 ## Run it
@@ -156,9 +187,10 @@ Optional: set `VITE_JUP_API_KEY` in a `.env.local` file to use your own Jupiter 
 npm test
 ```
 
-57 tests cover the parts a wrong answer would hurt most:
+81 tests cover the parts a wrong answer would hurt most:
 
 - **Cost math** (`src/lib/quote.test.ts`): turning the order book into offers, filling an order level by level, the fee formula checked against a real fill, break-even, thin books, selling back, and the lock-up comparison.
+- **Perp math** (`src/lib/perps.test.ts`): position size, fees and liquidation price checked against seven real quotes from Jupiter's API from 2x to 250x, borrow fees moving the liquidation price, break-even, and the history replay (a wick below the liquidation price counts even if the price recovers).
 - **Rules reader** (`src/lib/rules.test.ts`): rule wording modelled on live markets, covering rules that define what counts, markets on what someone says, games settled on the field, price feeds, news consensus as the only source versus a backup source, and platform discretion. The reader's rating is also measured against real dispute history, as described above.
 - **Solana code** (`src/lib/solana.test.ts`): the hand-written address encoding, program address derivation and transaction building, each checked against `@solana/web3.js`, the reference library.
 
@@ -170,4 +202,4 @@ DEVNET=1 npx vitest run program/devnet.test.ts
 
 ## Built with
 
-Open-source components: React, TypeScript, Vite, Vitest, and the Inter and Newsreader typefaces (via Fontsource). The Solana program uses the Anchor framework. It was written and first compiled in Solana Playground. Devnet did not accept the program format Playground's build server produced, so the deployed build comes from the GitHub Actions workflow in `.github/workflows/program.yml`, which builds the same source with the current Solana toolchain and deploys it to devnet. `@solana/web3.js` is used in tests only. Market data, order building and execution come from the Jupiter Prediction Market API. There is no backend: the page talks to Jupiter's API and to Solana directly.
+Open-source components: React, TypeScript, Vite, Vitest, and the Inter and Newsreader typefaces (via Fontsource). The Solana program uses the Anchor framework. It was written and first compiled in Solana Playground. Devnet did not accept the program format Playground's build server produced, so the deployed build comes from the GitHub Actions workflow in `.github/workflows/program.yml`, which builds the same source with the current Solana toolchain and deploys it to devnet. `@solana/web3.js` is used in tests only. Market data, order building and execution come from the Jupiter Prediction Market API. Perp prices, borrow rates and quotes come from Jupiter's perps API, and hourly price history from Binance's public market data, with Coinbase as a fallback. There is no backend: the page talks to those services and to Solana directly.

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Browser } from './components/Browser'
 import { MarketView } from './components/MarketView'
+import { PerpsView } from './components/PerpsView'
 import { Positions } from './components/Positions'
 import { WalletButton } from './components/WalletButton'
 import { useDebounced, useEvent, useEvents } from './hooks'
 
-type View = 'trade' | 'positions'
+type View = 'trade' | 'perps' | 'positions'
 
 interface Route {
   view: View
@@ -17,13 +18,19 @@ interface Route {
 function readUrl(): Route {
   const p = new URLSearchParams(window.location.search)
   return {
-    view: p.get('view') === 'positions' ? 'positions' : 'trade',
+    view: p.get('view') === 'positions' ? 'positions' : p.get('view') === 'perps' ? 'perps' : 'trade',
     eventId: p.get('event'),
     marketId: p.get('market'),
     // The wallet being checked is kept out of the URL on purpose, so it never lands in history or logs.
     wallet: null,
   }
 }
+
+const NAV: { view: View; label: string; short: string }[] = [
+  { view: 'trade', label: 'Check a prediction', short: 'Predictions' },
+  { view: 'perps', label: 'Check a perp', short: 'Perps' },
+  { view: 'positions', label: 'My positions', short: 'Positions' },
+]
 
 export default function App() {
   const [category, setCategory] = useState('all')
@@ -42,8 +49,8 @@ export default function App() {
 
   useEffect(() => {
     const p = new URLSearchParams()
-    if (route.view === 'positions') {
-      p.set('view', 'positions')
+    if (route.view !== 'trade') {
+      p.set('view', route.view)
     } else {
       if (route.eventId) p.set('event', route.eventId)
       if (route.marketId) p.set('market', route.marketId)
@@ -89,16 +96,15 @@ export default function App() {
           <span className="brand-name">Fineprint</span>
         </a>
         <nav className="nav" aria-label="Sections">
-          <button className={onTrade ? 'is-on' : ''} onClick={() => setView('trade')} aria-current={onTrade ? 'page' : undefined}>
-            Check<span className="wide-only"> a trade</span>
-          </button>
-          <button className={onTrade ? '' : 'is-on'} onClick={() => setView('positions')} aria-current={onTrade ? undefined : 'page'}>
-            <span className="wide-only">My positions</span>
-            <span className="narrow-only">Positions</span>
-          </button>
+          {NAV.map((n) => (
+            <button key={n.view} className={route.view === n.view ? 'is-on' : ''} onClick={() => setView(n.view)} aria-current={route.view === n.view ? 'page' : undefined}>
+              <span className="wide-only">{n.label}</span>
+              <span className="narrow-only">{n.short}</span>
+            </button>
+          ))}
         </nav>
         <p className="source">
-          <span className="live-dot" /> Live from Jupiter Predict on Solana
+          <span className="live-dot" /> Live from Jupiter {route.view === 'perps' ? 'Perps' : 'Predict'} on Solana
         </p>
         {onTrade && (
           <button className="list-toggle" onClick={() => setShowList((v) => !v)} aria-expanded={showList}>
@@ -121,7 +127,8 @@ export default function App() {
           />
         )}
         <main className="main">
-          {!onTrade && <Positions address={route.wallet} onAddress={checkWallet} onOpenMarket={openMarket} />}
+          {route.view === 'positions' && <Positions address={route.wallet} onAddress={checkWallet} onOpenMarket={openMarket} />}
+          {route.view === 'perps' && <PerpsView />}
           {onTrade && event.error && (
             <div className="empty">
               <h2>Could not load this market</h2>

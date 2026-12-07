@@ -281,7 +281,7 @@ function Verdict({
   )
 }
 
-function StatusIcon({ status }: { status: Check['status'] }) {
+export function StatusIcon({ status }: { status: Check['status'] }) {
   return (
     <span className={`status status-${status}`} aria-label={status === 'pass' ? 'Passed' : status === 'warn' ? 'Caution' : 'Failed'}>
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -293,7 +293,7 @@ function StatusIcon({ status }: { status: Check['status'] }) {
   )
 }
 
-function Row({ label, value, sub, strong, tone }: { label: string; value: string; sub?: string; strong?: boolean; tone?: string }) {
+export function Row({ label, value, sub, strong, tone }: { label: string; value: string; sub?: string; strong?: boolean; tone?: string }) {
   return (
     <div className={'row' + (strong ? ' is-strong' : '')}>
       <dt>
