@@ -1,6 +1,6 @@
 # Fineprint
 
-Read the fine print before you bet. Fineprint is a pre-trade and portfolio check for prediction markets on Solana. It shows what a trade on Jupiter Predict really costs, what it really returns, how clearly the market's rules are written, and what the positions in any Solana wallet would actually sell for today.
+Read the fine print before you bet. Fineprint is a pre-trade and portfolio check for prediction markets on Solana. It shows what a trade on Jupiter Predict really costs, what it really returns, how clearly the market's rules are written, and what the positions in any Solana wallet would actually sell for today. Traders can also flag unclear rules on-chain, through a small Solana program written for this hackathon.
 
 **Live demo:** https://whizztimmy.github.io/fineprint/
 
@@ -54,11 +54,28 @@ With a Solana wallet connected, you can place the trade you just checked. No ord
 
 The order is then filled by Jupiter's keepers and settled on Solana. If the wallet does not hold enough USDC, the review still opens and says so.
 
+### 4. Flag the rules, on-chain
+
+The rules reader is automatic, so it can miss things a person would catch. Under the rules, Fineprint shows flags raised by traders who read them and found a problem: how many wallets flagged the market, and why.
+
+The flags are stored by a small Solana program written for this hackathon (`program/lib.rs`), written and first compiled in Solana Playground:
+
+- **One flag per wallet per market.** The flag lives at an address derived from the market and the wallet, so the program cannot create a second one.
+- **Five reasons:** unclear wording, no clear resolution source, platform discretion, unclear deadline or time zone, resolved differently from its rules.
+- **Open to read.** Flags are ordinary program accounts. Anyone can list a market's flags without a wallet and without going through Fineprint.
+- **Withdrawable.** A wallet can close its own flag and gets the deposit back.
+
+It is deployed on devnet, Solana's test network, so flagging costs nothing real. Program address: [`JDdd7fuMQ25csfdLEgksz8JzfN8v9hHdAdgwFSJ9Lkso`](https://explorer.solana.com/address/JDdd7fuMQ25csfdLEgksz8JzfN8v9hHdAdgwFSJ9Lkso?cluster=devnet).
+
+Checked end to end through the page on devnet: [flagging a market](https://explorer.solana.com/tx/4QDKB57951ij2zt9FFaTX4V1vwFbTkb1b7oRWFqjtcpSs1p1PnT9mELkx3hBH9UVCejYtc7agUFwE9bSscVg8MQs?cluster=devnet) and [withdrawing the flag](https://explorer.solana.com/tx/25VxyTfQ8NRAGL1JYkdczi6X71Zi7Bt13Cqe5rVeohoZFg13XvSGgxmnndDg4YJ2LANvQGQstNZodXjFCeErJC53?cluster=devnet). Those test flags were withdrawn, so every flag shown comes from a real wallet's choice.
+
 ## Why Solana
+
+- **It has its own Solana program.** Rule flags are written and enforced on-chain by `program/lib.rs`, not kept in a private database. One wallet, one flag per market is a rule of the program, and the record is public.
 
 - **Positions are Solana accounts.** The wallet check reads positions that live on-chain and links each one to Solscan.
 - **Fees are measured from Solana transactions.** Jupiter's documentation publishes a fee table, but real filled orders do not follow it. Fineprint's fee model was fitted to actual fills from Jupiter's history endpoint, each one a Solana transaction. On a 97 cent contract the documented fee is about 0.2% and the real fee is about 2.2%, which turns an apparent 3% return into less than 1%.
-- **Wallets connect through the Wallet Standard.** Phantom, Solflare, Backpack and other Solana wallets work without a wallet library being bundled.
+- **Wallets connect through the Wallet Standard.** Phantom, Solflare, Backpack and other Solana wallets work without a wallet library being bundled. The transactions for the flags program are also built by hand (`src/lib/solana.ts`), so no Solana library ships with the page.
 - **Orders settle on Solana.** Trades are built by Jupiter's Prediction API, signed in the user's wallet and executed on-chain.
 - **Speed and cost make the check worth doing.** Solana's low fees mean the costs that matter are the ones Fineprint shows: protocol fee, venue fee, spread and slippage.
 
@@ -77,6 +94,7 @@ The order is then filled by Jupiter's keepers and settled on Solana. If the wall
 2. Change the amount to $2,500 on a thinner market and watch slippage and exit cost grow.
 3. Open "My positions" and load the most recent trader. Compare the quoted value with what the positions would sell for.
 4. Connect a wallet and open "Review trade" to see the confirmation screen, with Jupiter's order next to the estimate.
+5. Scroll to "Flags on these rules" under the resolution rules to see flags read from the Solana program. With a wallet holding a little devnet SOL, pick a reason and flag the market.
 
 ## Limits
 
@@ -86,6 +104,7 @@ The order is then filled by Jupiter's keepers and settled on Solana. If the wall
 - Order placement follows Jupiter's documented flow and was tested end to end against simulated responses. It has not yet been run with real funds.
 - Jupiter does not accept prediction orders from some regions, including the United States, South Korea and Australia.
 - Jupiter's API is in beta and is used here without an API key, which is rate limited.
+- Rule flags run on devnet, not mainnet. A flag is one wallet's opinion and wallets are free to create, so a flag count is a signal to read the rules more carefully, not proof.
 - This is a cost and rules checker, not financial advice.
 
 ## Run it
@@ -103,11 +122,18 @@ Optional: set `VITE_JUP_API_KEY` in a `.env.local` file to use your own Jupiter 
 npm test
 ```
 
-35 tests cover the two parts a wrong answer would hurt most:
+51 tests cover the parts a wrong answer would hurt most:
 
 - **Cost math** (`src/lib/quote.test.ts`): turning the order book into offers, filling an order level by level, the fee formula checked against a real fill, break-even, thin books, selling back, and the lock-up comparison.
 - **Rules reader** (`src/lib/rules.test.ts`): rule wording modelled on live markets, covering news consensus as the only source versus a backup source, platform discretion, missing time zones, and vague wording.
+- **Solana code** (`src/lib/solana.test.ts`): the hand-written address encoding, program address derivation and transaction building, each checked against `@solana/web3.js`, the reference library.
+
+A separate live check runs against the deployed program on devnet (`program/devnet.test.ts`). It flags a market, reads the flag back, confirms that a second flag and an unknown reason are refused, and withdraws the flag:
+
+```
+DEVNET=1 npx vitest run program/devnet.test.ts
+```
 
 ## Built with
 
-Open-source components: React, TypeScript, Vite, Vitest, and the Inter and Newsreader typefaces (via Fontsource). Market data, order building and execution come from the Jupiter Prediction Market API. There is no backend.
+Open-source components: React, TypeScript, Vite, Vitest, and the Inter and Newsreader typefaces (via Fontsource). The Solana program uses the Anchor framework. It was written and first compiled in Solana Playground. Devnet did not accept the program format Playground's build server produced, so the deployed build comes from the GitHub Actions workflow in `.github/workflows/program.yml`, which builds the same source with the current Solana toolchain and deploys it to devnet. `@solana/web3.js` is used in tests only. Market data, order building and execution come from the Jupiter Prediction Market API. There is no backend: the page talks to Jupiter's API and to Solana directly.
