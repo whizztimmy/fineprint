@@ -54,3 +54,27 @@ jobs:
         with:
           name: fineprint_flags
           path: program/target/deploy/fineprint_flags.so
+
+      # Needs two repository secrets, each a keypair as a JSON byte array:
+      # DEVNET_DEPLOY_KEY pays for the deploy and becomes the upgrade authority,
+      # DEVNET_PROGRAM_KEY fixes the program's address (it must match declare_id! in lib.rs).
+      - name: Deploy to devnet
+        if: ${{ inputs.deploy }}
+        working-directory: program
+        env:
+          DEPLOY_KEY: ${{ secrets.DEVNET_DEPLOY_KEY }}
+          PROGRAM_KEY: ${{ secrets.DEVNET_PROGRAM_KEY }}
+        run: |
+          umask 077
+          printf '%s' "$DEPLOY_KEY" > "$RUNNER_TEMP/deploy.json"
+          printf '%s' "$PROGRAM_KEY" > "$RUNNER_TEMP/program.json"
+          trap 'rm -f "$RUNNER_TEMP/deploy.json" "$RUNNER_TEMP/program.json"' EXIT
+          solana config set --url https://api.devnet.solana.com --keypair "$RUNNER_TEMP/deploy.json" > /dev/null
+          PROGRAM_ID=$(solana address -k "$RUNNER_TEMP/program.json")
+          echo "payer $(solana address), balance $(solana balance)"
+          echo "program $PROGRAM_ID"
+          grep -q "declare_id!(\"$PROGRAM_ID\")" lib.rs || { echo "declare_id! in lib.rs does not match the program key"; exit 1; }
+          solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --use-rpc --max-sign-attempts 60 \
+            || solana program deploy target/deploy/fineprint_flags.so --program-id "$RUNNER_TEMP/program.json" --max-sign-attempts 60
+          solana program show "$PROGRAM_ID"
+          echo "balance after: $(solana balance)"
