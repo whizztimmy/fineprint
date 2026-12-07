@@ -138,7 +138,7 @@ node research/rules-backtest.mjs main.json fresh.json
 - Order placement is verified up to the signature. Jupiter's API accepted the app's order request for funded public wallets and returned a real unsigned transaction (nothing was signed or sent), and the review, signing and confirmation steps were tested against simulated responses. A real order has not yet been signed and executed through it.
 - Jupiter does not accept prediction orders from some regions, including the United States, South Korea and Australia.
 - Jupiter's API is in beta and is used here without an API key, which is rate limited.
-- Rule flags run on devnet, not mainnet. A flag is one wallet's opinion and wallets are free to create, so a flag count is a signal to read the rules more carefully, not proof.
+- Rule flags run on devnet, not mainnet. A flag is one wallet's opinion and wallets are free to create, so a flag count is a signal to read the rules more carefully, not proof. To make empty wallets easy to spot, the panel shows how many flagging wallets hold a position in that market on Jupiter.
 - This is a cost and rules checker, not financial advice.
 
 ## Run it

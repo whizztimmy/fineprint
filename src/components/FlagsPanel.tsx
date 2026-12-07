@@ -11,12 +11,24 @@ import {
   withdrawFlag,
   type Flag,
 } from '../flags'
+import { listPositions } from '../api'
 import { shortAddress, useWallet } from '../wallet'
 
 interface Notice {
   tone: 'pass' | 'fail'
   text: string
   signature?: string
+}
+
+// Wallets are free to create, so a flag from a wallet with money in the market says more.
+// Only the first few flaggers are checked, to stay inside Jupiter's rate limit.
+const HOLDER_CHECK_LIMIT = 10
+
+function holderLine(holders: number, checked: number, total: number): string {
+  if (total === 1) return holders ? 'The flagging wallet holds a position in this market on Jupiter.' : 'The flagging wallet does not hold a position in this market on Jupiter.'
+  const of = checked < total ? `the first ${checked} flagging wallets` : `the ${checked} flagging wallets`
+  if (holders === 0) return `None of ${of} hold a position in this market on Jupiter.`
+  return `${holders} of ${of} hold a position in this market on Jupiter.`
 }
 
 function countLine(n: number): string {
@@ -37,6 +49,7 @@ export function FlagsPanel({ marketId }: { marketId: string }) {
   const [busy, setBusy] = useState<'flag' | 'withdraw' | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [version, setVersion] = useState(0)
+  const [holders, setHolders] = useState<{ of: Flag[]; holders: number; checked: number } | null>(null)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -48,6 +61,19 @@ export function FlagsPanel({ marketId }: { marketId: string }) {
       .catch(() => !ctrl.signal.aborted && setLoadFailed(true))
     return () => ctrl.abort()
   }, [marketId, version])
+
+  // Which flagging wallets actually hold this market. Public data, read from Jupiter.
+  useEffect(() => {
+    if (!flags?.length) return
+    const ctrl = new AbortController()
+    const wallets = flags.slice(0, HOLDER_CHECK_LIMIT).map((f) => f.flagger)
+    Promise.all(wallets.map((w) => listPositions(w, ctrl.signal).then((ps) => ps.some((p) => p.marketId === marketId))))
+      .then((held) => setHolders({ of: flags, holders: held.filter(Boolean).length, checked: wallets.length }))
+      .catch(() => {
+        // Leave the line out if Jupiter cannot be reached. The flag count still stands.
+      })
+    return () => ctrl.abort()
+  }, [flags, marketId])
 
   if (!marketKey(marketId)) return null
 
@@ -108,6 +134,8 @@ export function FlagsPanel({ marketId }: { marketId: string }) {
             <strong>{flags.length}</strong>
             <span>{countLine(flags.length)}</span>
           </p>
+
+          {holders?.of === flags && <p className="flags-holders">{holderLine(holders.holders, holders.checked, flags.length)}</p>}
 
           {byReason.length > 0 && (
             <dl className="rows rows-quiet">
@@ -170,7 +198,8 @@ export function FlagsPanel({ marketId }: { marketId: string }) {
         </a>
         , and the flags are public accounts anyone can read. It runs on devnet, Solana's test network, so no real money is
         involved: a flag takes a deposit of about 0.0015 devnet SOL, returned when you withdraw it. Flags are opinions
-        from wallets, not verified facts.
+        from wallets, not verified facts, and wallets are free to create, so Fineprint also shows which flagging wallets hold
+        a position in the market.
       </p>
     </section>
   )
