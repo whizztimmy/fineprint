@@ -1,6 +1,6 @@
 # Fineprint
 
-Read the fine print before you bet. Fineprint is a pre-trade and portfolio check for prediction markets and perps on Solana. It shows what a trade on Jupiter Predict really costs, what it really returns, how clearly the market's rules are written, and what the positions in any Solana wallet would actually sell for today. For Jupiter Perps it shows what a leveraged position costs, where it is liquidated, and how often recent prices would have liquidated it. Traders can also flag unclear rules on-chain, through a small Solana program written for this hackathon.
+Read the fine print before you bet. Fineprint is a pre-trade and portfolio check for prediction markets and perps on Solana. It shows what a trade on Jupiter Predict really costs, what it really returns, how clearly the market's rules are written, and what the positions in any Solana wallet would actually sell for today. For Jupiter Perps it shows what a leveraged position costs, where it is liquidated, and how often recent prices would have liquidated it. Traders can also flag unclear rules on-chain and stake on whether a market's result will be disputed, through a small Solana program written for this hackathon.
 
 **Live demo:** https://whizztimmy.github.io/fineprint/
 
@@ -94,9 +94,21 @@ It is deployed on devnet, Solana's test network, so flagging costs nothing real.
 
 Checked end to end through the page on devnet: [flagging a market](https://explorer.solana.com/tx/4QDKB57951ij2zt9FFaTX4V1vwFbTkb1b7oRWFqjtcpSs1p1PnT9mELkx3hBH9UVCejYtc7agUFwE9bSscVg8MQs?cluster=devnet) and [withdrawing the flag](https://explorer.solana.com/tx/25VxyTfQ8NRAGL1JYkdczi6X71Zi7Bt13Cqe5rVeohoZFg13XvSGgxmnndDg4YJ2LANvQGQstNZodXjFCeErJC53?cluster=devnet). Those test flags were withdrawn, so every flag shown comes from a real wallet's choice.
 
+### 6. Cover the dispute risk, on-chain
+
+A rating says the rules are risky. It does not say how risky, and it gives someone holding the market nothing to do about it. So under the flags, each market has a dispute pool:
+
+- **One question.** Will this market's result be disputed? A result counts as disputed if it is formally challenged on the market's oracle, the same record the rules rating was tested against.
+- **Two sides.** Wallets stake SOL on "disputed" or "not disputed" until the market closes. Each wallet can stake once on each side.
+- **The right side shares the pot.** When the result is recorded, each winning stake is paid its share of everything staked, in proportion to its size. If nobody backed the winning side, or the pool is voided, every stake is returned.
+- **The stakes give a price.** The share of the pot on "disputed" is the chance of a dispute the stakers imply. It is shown next to how often rules with the same rating were disputed in the past.
+- **It works as cover.** Someone holding the market can stake on "disputed", which pays out in the case where their position is most at risk.
+
+The pool is part of the same Solana program (`program/lib.rs`). The program keeps the stakes in the pool's own account and pays them out itself, so Fineprint never holds them. It runs on devnet with free test SOL, so nothing in it is real money, and a pool only ever holds what real wallets have staked.
+
 ## Why Solana
 
-- **It has its own Solana program.** Rule flags are written and enforced on-chain by `program/lib.rs`, not kept in a private database. One wallet, one flag per market is a rule of the program, and the record is public.
+- **It has its own Solana program.** Rule flags and dispute pools are written and enforced on-chain by `program/lib.rs`, not kept in a private database. One wallet, one flag per market is a rule of the program, the program itself holds and pays out pool stakes, and the record is public.
 
 - **Positions are Solana accounts.** The wallet check reads positions that live on-chain and links each one to Solscan.
 - **Fees are measured from Solana transactions.** Jupiter's documentation publishes a fee table, but real filled orders do not follow it. Fineprint's fee model was fitted to actual fills from Jupiter's history endpoint, each one a Solana transaction. On a 97 cent contract the documented fee is about 0.2% and the real fee is about 2.2%, which turns an apparent 3% return into less than 1%.
@@ -116,6 +128,7 @@ Checked end to end through the page on devnet: [flagging a market](https://explo
 - **Perp liquidation.** A position is liquidated when collateral, less the close fee and the borrow fees so far, falls below `size / 500`. The distance to that point, as a share of the entry price, is `(collateral - close fee - borrow fees - size / 500) / size`. These rules come from Jupiter's documentation and were checked against seven quotes from Jupiter's API from 2x to 250x (`src/lib/perps.test.ts`): the liquidation price matched within 0.02% of the entry price each time.
 - **Perp history.** Hourly candles for the last 1,000 hours. A period counts as liquidated if any hour's low (for a long) or high (for a short) reaches the liquidation level, which moves closer each hour as borrow fees add up.
 - **Liquidation cover.** Of the open price levels against the position that the price has not reached yet, the one closest to the liquidation price that is still reached first. The market used is the one that ends soonest while covering the whole holding time. The cost is the same order book walk and fee formula as any other trade.
+- **Dispute pool.** A winning stake is paid `stake x everything staked / everything staked on the winning side`, in whole lamports rounded down. The implied chance of a dispute is the share of the pot on "disputed", and is only shown once both sides hold something. The page's sums mirror the program's and the live devnet test checks that they agree (`src/lib/pool.ts`).
 - **Rules.** Pattern matching on the published rules text (`src/lib/rules.ts`), scored with points fitted to real dispute history. See "How the rules rating was tested" below.
 
 ## How the rules rating was tested
@@ -160,6 +173,7 @@ node research/rules-backtest.mjs main.json fresh.json
 4. Open "My positions" and load the most recent trader. Compare the quoted value with what the positions would sell for.
 5. Connect a wallet and open "Review trade" to see the confirmation screen, with Jupiter's order next to the estimate.
 6. Scroll to "Flags on these rules" under the resolution rules to see flags read from the Solana program. With a wallet holding a little devnet SOL, pick a reason and flag the market.
+7. Just below, "Dispute pool" shows what has been staked on the result being disputed. With the same wallet, open the pool if nobody has, pick a side and stake a little devnet SOL.
 
 ## Limits
 
@@ -170,6 +184,7 @@ node research/rules-backtest.mjs main.json fresh.json
 - Jupiter does not accept prediction orders from some regions, including the United States, South Korea and Australia.
 - Jupiter's API is in beta and is used here without an API key, which is rate limited.
 - Rule flags run on devnet, not mainnet. A flag is one wallet's opinion and wallets are free to create, so a flag count is a signal to read the rules more carefully, not proof. To make empty wallets easy to spot, the panel shows how many flagging wallets hold a position in that market on Jupiter.
+- The dispute pool is a working prototype on devnet, not mainnet, and uses test SOL with no value. Its result is recorded by hand by one key held by the project (`program/resolve.mjs`), so it is trusted, not trustless. Whoever opens a pool sets its closing time, which the page takes from the market's own close. A new pool starts empty, and a pool with stakes on one side only gives no price. Nothing was staked by the project to make pools look busy.
 - The perps check does not place orders. It covers SOL, ETH and BTC on Jupiter Perps only.
 - Perp prices, borrow rates and quotes come from the API behind Jupiter's own perps page. It needs no key but is not a documented public API, so it could change or limit requests. If the quote cannot be loaded, the page says so and shows its own maths alone.
 - The borrow rate changes every hour. The holding cost assumes the current rate for the whole period.
@@ -193,11 +208,12 @@ Optional: set `VITE_JUP_API_KEY` in a `.env.local` file to use your own Jupiter 
 npm test
 ```
 
-97 tests cover the parts a wrong answer would hurt most:
+114 tests cover the parts a wrong answer would hurt most:
 
 - **Cost math** (`src/lib/quote.test.ts`): turning the order book into offers, filling an order level by level, the fee formula checked against a real fill, break-even, thin books, selling back, and the lock-up comparison.
 - **Perp math** (`src/lib/perps.test.ts`): position size, fees and liquidation price checked against seven real quotes from Jupiter's API from 2x to 250x, borrow fees moving the liquidation price, break-even, and the history replay (a wick below the liquidation price counts even if the price recovers).
 - **Liquidation cover** (`src/lib/cover.test.ts`): reading the price levels, choosing the market that covers the holding time, choosing the level reached before liquidation for longs and shorts, reporting a gap when liquidation comes first, and pricing the cover from an order book.
+- **Dispute pool** (`src/lib/pool.test.ts`): the payout for winning, losing, void and one-sided pools, that payouts never exceed the pot, the implied chance, and the hand-built instructions and account layouts checked against `@solana/web3.js` and Anchor's naming.
 - **Rules reader** (`src/lib/rules.test.ts`): rule wording modelled on live markets, covering rules that define what counts, markets on what someone says, games settled on the field, price feeds, news consensus as the only source versus a backup source, and platform discretion. The reader's rating is also measured against real dispute history, as described above.
 - **Solana code** (`src/lib/solana.test.ts`): the hand-written address encoding, program address derivation and transaction building, each checked against `@solana/web3.js`, the reference library.
 

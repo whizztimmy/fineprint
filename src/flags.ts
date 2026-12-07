@@ -47,7 +47,7 @@ const CREATED_OFFSET = 73
 const LAMPORTS_TO_FLAG = 1_600_000
 const LAMPORTS_TO_WITHDRAW = 10_000
 
-const SYSTEM_PROGRAM = new Uint8Array(32)
+export const SYSTEM_PROGRAM = new Uint8Array(32)
 const text = new TextEncoder()
 
 /** A market id as the program stores it: UTF-8 text padded with zero bytes to 32 bytes. */
@@ -60,7 +60,7 @@ export function marketKey(marketId: string): Uint8Array | null {
 }
 
 /** Anchor names each instruction by the first 8 bytes of sha256("global:<name>"). */
-const discriminator = async (name: string) => (await sha256(text.encode(`global:${name}`))).slice(0, 8)
+export const discriminator = async (name: string) => (await sha256(text.encode(`global:${name}`))).slice(0, 8)
 
 export async function flagAddress(market: Uint8Array, flagger: Uint8Array, programId: Uint8Array): Promise<Uint8Array> {
   return (await findProgramAddress([text.encode('flag'), market, flagger], programId)).address
@@ -109,7 +109,7 @@ export function parseFlag(address: string, data: Uint8Array): Flag | null {
   }
 }
 
-async function rpc<T>(method: string, params: unknown[], signal?: AbortSignal): Promise<T> {
+export async function rpc<T>(method: string, params: unknown[], signal?: AbortSignal): Promise<T> {
   const res = await fetch(FLAGS_RPC, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -122,7 +122,7 @@ async function rpc<T>(method: string, params: unknown[], signal?: AbortSignal): 
   return body.result as T
 }
 
-interface ProgramAccount {
+export interface ProgramAccount {
   pubkey: string
   account: { data: [string, string] }
 }
@@ -149,7 +149,7 @@ export async function listFlags(marketId: string, signal?: AbortSignal): Promise
     .sort((a, b) => b.createdAt - a.createdAt)
 }
 
-function explain(message: string): string {
+export function explain(message: string): string {
   if (/already in use/i.test(message)) return 'This wallet has already flagged this market.'
   if (/no record of a prior credit|insufficient (funds|lamports)/i.test(message))
     return 'This wallet has no devnet SOL. It is free from faucet.solana.com.'
@@ -157,9 +157,23 @@ function explain(message: string): string {
   return message
 }
 
-async function send(ix: Instruction, owner: string, lamportsNeeded: number): Promise<string> {
+/**
+ * Has the user's wallet sign one instruction, sends it to devnet and waits until it is confirmed.
+ * `explainError` turns the network's refusal into a sentence for the person reading it.
+ */
+export async function send(
+  ix: Instruction,
+  owner: string,
+  lamportsNeeded: number,
+  explainError: (message: string) => string = explain,
+): Promise<string> {
   const balance = await rpc<{ value: number }>('getBalance', [owner, { commitment: 'confirmed' }])
-  if (balance.value < lamportsNeeded) throw new Error('This wallet has no devnet SOL. It is free from faucet.solana.com.')
+  if (balance.value < lamportsNeeded)
+    throw new Error(
+      balance.value < LAMPORTS_TO_FLAG
+        ? 'This wallet has no devnet SOL. It is free from faucet.solana.com.'
+        : 'This wallet does not hold enough devnet SOL for that. More is free from faucet.solana.com.',
+    )
 
   const latest = await rpc<{ value: { blockhash: string } }>('getLatestBlockhash', [{ commitment: 'confirmed' }])
   const unsigned = buildTransaction(addressBytes(owner), addressBytes(latest.value.blockhash), ix)
@@ -172,7 +186,7 @@ async function send(ix: Instruction, owner: string, lamportsNeeded: number): Pro
       { encoding: 'base64', preflightCommitment: 'confirmed' },
     ])
   } catch (e) {
-    throw new Error(explain(e instanceof Error ? e.message : 'The transaction was rejected.'))
+    throw new Error(explainError(e instanceof Error ? e.message : 'The transaction was rejected.'))
   }
 
   // Wait until the network confirms it, so the next read includes the change.

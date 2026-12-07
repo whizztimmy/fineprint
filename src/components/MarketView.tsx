@@ -20,6 +20,7 @@ import { analyzeRules } from '../lib/rules'
 import { useWallet } from '../wallet'
 import { flagsEnabled } from '../flags'
 import { FlagsPanel } from './FlagsPanel'
+import { PoolPanel } from './PoolPanel'
 import { OrderDialog } from './OrderDialog'
 import { RulesPanel } from './RulesPanel'
 
@@ -201,6 +202,10 @@ export function MarketView({ event, marketId, onMarket, initialAmount }: Props) 
       <RulesPanel report={rules} sideLabel={labels[side]} />
 
       {flagsEnabled && <FlagsPanel key={market.marketId} marketId={market.marketId} />}
+
+      {flagsEnabled && (
+        <PoolPanel key={`pool:${market.marketId}`} marketId={market.marketId} closeTime={market.closeTime} clarity={rules.clarity} />
+      )}
 
       <footer className="market-foot">
         {quote && checks && (
