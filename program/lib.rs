@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
-// Solana Playground replaces this with the program's address when you build.
-declare_id!("11111111111111111111111111111111");
+// The program's address on Solana devnet.
+declare_id!("JDdd7fuMQ25csfdLEgksz8JzfN8v9hHdAdgwFSJ9Lkso");
 
 // Fineprint rule flags.
 //
