@@ -334,8 +334,8 @@ function PayCard({ quote: q, label }: { quote: Quote; label: string }) {
           sub={q.levelsUsed > 1 ? `your order runs up to ${cents(q.worstPrice)}` : 'fills at the best offer'}
           value={usd(q.slippageCost)}
         />
-        <Row label="Jupiter fee" sub="2% of the trade" value={usd(q.feeProtocol)} />
-        <Row label="Venue fee" sub="highest near 50¢, lowest near 0¢ and $1" value={usd(q.feeVenue)} />
+        <Row label="Flat fee" sub="2% of the trade" value={usd(q.feeProtocol)} />
+        <Row label="Price-based fee" sub="highest near 50¢, lowest near 0¢ and $1" value={usd(q.feeVenue)} />
         <Row label="Cost of getting in" value={`${usd(q.friction)} (${pct(q.frictionPct)})`} strong />
       </dl>
 

@@ -265,7 +265,7 @@ function Results({
       {skipped > 0 && <p className="footnote">Showing the first {rows.length} positions. {skipped} more were not checked.</p>}
       <p className="footnote">
         Positions and fees come from Jupiter's records of this wallet's Solana transactions. Sale values are worked out
-        from the live order book, with fees estimated at Jupiter's 2% plus the venue fee.
+        from the live order book, with fees estimated at 2% of the trade plus a price-based fee.
       </p>
     </>
   )

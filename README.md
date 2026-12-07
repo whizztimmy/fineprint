@@ -77,12 +77,12 @@ Checked end to end through the page on devnet: [flagging a market](https://explo
 - **Fees are measured from Solana transactions.** Jupiter's documentation publishes a fee table, but real filled orders do not follow it. Fineprint's fee model was fitted to actual fills from Jupiter's history endpoint, each one a Solana transaction. On a 97 cent contract the documented fee is about 0.2% and the real fee is about 2.2%, which turns an apparent 3% return into less than 1%.
 - **Wallets connect through the Wallet Standard.** Phantom, Solflare, Backpack and other Solana wallets work without a wallet library being bundled. The transactions for the flags program are also built by hand (`src/lib/solana.ts`), so no Solana library ships with the page.
 - **Orders settle on Solana.** Trades are built by Jupiter's Prediction API, signed in the user's wallet and executed on-chain.
-- **Speed and cost make the check worth doing.** Solana's low fees mean the costs that matter are the ones Fineprint shows: protocol fee, venue fee, spread and slippage.
+- **Speed and cost make the check worth doing.** Solana's low fees mean the costs that matter are the ones Fineprint shows: trading fees, spread and slippage.
 
 ## How the numbers are worked out
 
 - **Fill price.** A bid for the other side at price `p` is an offer for your side at `1 - p`. Fineprint walks those offers from the cheapest until your amount is spent.
-- **Fees.** `2% of the trade value + 5% x contracts x price x (1 - price)`. This was fitted to real filled orders. A few markets charge a lower venue rate, so the figure is an upper estimate. When a wallet is connected, the order dialog shows Jupiter's own fee for that exact order. See `src/lib/quote.ts`.
+- **Fees.** `2% of the trade value + 5% x contracts x price x (1 - price)`. This was fitted to real filled orders. A few markets charge a lower rate, so the figure is an upper estimate. On 7 December 2026 Jupiter's own estimate for two $5 orders was $0.31 and $0.18, and this formula gave $0.33 and $0.19. When a wallet is connected, the order dialog shows Jupiter's own fee for that exact order. See `src/lib/quote.ts`.
 - **Spread and slippage.** Spread is the gap between the midpoint and the best offer. Slippage is what you pay above the best offer because your order is larger than the first price level.
 - **Break-even.** Total cost divided by contracts bought. Each winning contract pays $1.
 - **Lock-up.** Return if you win, annualized to the market's close date, next to what the same money would earn at a 4% savings rate.
@@ -135,7 +135,7 @@ node research/rules-backtest.mjs main.json fresh.json
 - The rules reader is keyword based. It can miss ambiguity that needs real understanding of the event, and it can flag wording that is harmless in context. Its rating was tested against dispute history, but that is a correlation across many markets, not a forecast for one.
 - The fee model is fitted to observed fills, not published by Jupiter, and could change.
 - The order book is a snapshot refreshed every 20 seconds. Prices can move before you trade.
-- Order placement follows Jupiter's documented flow and was tested end to end against simulated responses. It has not yet been run with real funds.
+- Order placement is verified up to the signature. Jupiter's API accepted the app's order request for funded public wallets and returned a real unsigned transaction (nothing was signed or sent), and the review, signing and confirmation steps were tested against simulated responses. A real order has not yet been signed and executed through it.
 - Jupiter does not accept prediction orders from some regions, including the United States, South Korea and Australia.
 - Jupiter's API is in beta and is used here without an API key, which is rate limited.
 - Rule flags run on devnet, not mainnet. A flag is one wallet's opinion and wallets are free to create, so a flag count is a signal to read the rules more carefully, not proof.
