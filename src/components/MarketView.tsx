@@ -32,9 +32,11 @@ interface Props {
   event: PredEvent
   marketId: string | null
   onMarket: (marketId: string) => void
+  /** Amount to start with, when the market was opened from another screen with a figure in mind. */
+  initialAmount?: number | null
 }
 
-export function MarketView({ event, marketId, onMarket }: Props) {
+export function MarketView({ event, marketId, onMarket, initialAmount }: Props) {
   const markets = useMemo(() => {
     const all = event.markets ?? []
     const open = all.filter((m) => m.status === 'open')
@@ -43,7 +45,7 @@ export function MarketView({ event, marketId, onMarket }: Props) {
 
   const market = markets.find((m) => m.marketId === marketId) ?? markets[0] ?? null
   const [side, setSide] = useState<Side>('yes')
-  const [amountText, setAmountText] = useState('100')
+  const [amountText, setAmountText] = useState(initialAmount ? String(initialAmount) : '100')
   const amount = Math.max(0, Number(amountText.replace(/[^0-9.]/g, '')) || 0)
 
   useEffect(() => {

@@ -53,7 +53,11 @@ The last check is live. For every position, the page asks Jupiter's API for its 
 
 The history panel replays the same position from the start of every hour in the last six weeks or so, and shows how many would have been liquidated before the end, how many survived but ended behind after fees, and how many ended ahead. Example from 7 December 2026: $100 long on SOL at 50x, held for a week, was liquidated in 99% of those periods, and fees alone took 18% of the $100.
 
-This screen only checks. It places no perp order and needs no wallet.
+**Cover the liquidation.** Jupiter Predict lists "What price will Bitcoin hit ...?" markets by day, week and month. Each outcome pays $1 per contract the moment the price touches a level, which is also how a perp is liquidated. Under the perp check, Fineprint finds the contract whose level sits between the current price and your liquidation price, so it pays before you lose your stake, and prices it from the live order book: what the cover costs, and what you are left with if you are liquidated with and without it. One click opens the full six checks for that contract with the amount filled in, and from there it can be reviewed and placed. If no level sits in between, it says so and gives the leverage at which one would. Example from 7 December 2026: covering a $100 long on BTC at 10x for the week cost $52.25, because traders priced a 50% chance of BTC touching $44,000 by 13 December.
+
+The same markets give a second opinion on the risk. Next to its own replay of past prices, the panel shows what traders are paying for the levels on either side of your liquidation price.
+
+The perp check itself places no perp order and needs no wallet.
 
 ### 3. Check a wallet
 
@@ -111,6 +115,7 @@ Checked end to end through the page on devnet: [flagging a market](https://explo
 - **Perp size and fees.** Jupiter shrinks the position by the opening fees first: `size = deposit x leverage x (1 - leverage x fee rate)`. The fee rate is 0.06% plus a price impact fee of at least 0.01%, charged on the position to open and again to close. The borrow fee is the pool's hourly rate times the position, for every hour held.
 - **Perp liquidation.** A position is liquidated when collateral, less the close fee and the borrow fees so far, falls below `size / 500`. The distance to that point, as a share of the entry price, is `(collateral - close fee - borrow fees - size / 500) / size`. These rules come from Jupiter's documentation and were checked against seven quotes from Jupiter's API from 2x to 250x (`src/lib/perps.test.ts`): the liquidation price matched within 0.02% of the entry price each time.
 - **Perp history.** Hourly candles for the last 1,000 hours. A period counts as liquidated if any hour's low (for a long) or high (for a short) reaches the liquidation level, which moves closer each hour as borrow fees add up.
+- **Liquidation cover.** Of the open price levels against the position that the price has not reached yet, the one closest to the liquidation price that is still reached first. The market used is the one that ends soonest while covering the whole holding time. The cost is the same order book walk and fee formula as any other trade.
 - **Rules.** Pattern matching on the published rules text (`src/lib/rules.ts`), scored with points fitted to real dispute history. See "How the rules rating was tested" below.
 
 ## How the rules rating was tested
@@ -151,7 +156,7 @@ node research/rules-backtest.mjs main.json fresh.json
 
 1. Open "Largest Company end of December 2026?" and pick the favourite at about 97 cents. It looks like a safe 3%. Fineprint shows the fees take most of it, the break-even is above 99%, and the rules rest on a "consensus of credible reporting".
 2. Change the amount to $2,500 on a thinner market and watch slippage and exit cost grow.
-3. Open "Check a perp". Leave it on SOL, $100, 10x, 1 day, then press 50x and 1 week. Watch the fees go from under 2% of your money to about 18%, and the share of past weeks that ended in liquidation go to nearly all of them. The last check shows Jupiter's own liquidation figure next to Fineprint's.
+3. Open "Check a perp". Leave it on SOL, $100, 10x, 1 day, then press 50x and 1 week. Watch the fees go from under 2% of your money to about 18%, and the share of past weeks that ended in liquidation go to nearly all of them. The last check shows Jupiter's own liquidation figure next to Fineprint's. Then pick BTC at 10x and scroll to "Cover the liquidation" to see the contract that would pay first, what it costs, and "Check this contract".
 4. Open "My positions" and load the most recent trader. Compare the quoted value with what the positions would sell for.
 5. Connect a wallet and open "Review trade" to see the confirmation screen, with Jupiter's order next to the estimate.
 6. Scroll to "Flags on these rules" under the resolution rules to see flags read from the Solana program. With a wallet holding a little devnet SOL, pick a reason and flag the market.
@@ -170,6 +175,7 @@ node research/rules-backtest.mjs main.json fresh.json
 - The borrow rate changes every hour. The holding cost assumes the current rate for the whole period.
 - A long funded with USDC is swapped into the asset first, which makes Jupiter's position about 0.1% to 0.2% smaller than shown here. The liquidation distance is not affected.
 - The perp history uses hourly Binance spot candles (Coinbase if Binance is unreachable, which gives about 12 days). Jupiter liquidates on its own oracle price, which can differ slightly, and a move inside one hour is only seen through that hour's high and low. The periods overlap, so the percentages describe what recent prices would have done. They are not odds for the next trade.
+- Liquidation cover is a match between two different products. The contract settles on Binance one minute prices and is paid once the market is settled. Jupiter Perps liquidates on its own price feed. The two levels can differ slightly, and the payout does not arrive at the moment of liquidation. Cover exists only where Jupiter Predict lists a price level between the current price and the liquidation price, which at high leverage it usually does not.
 - This is a cost and rules checker, not financial advice.
 
 ## Run it
@@ -187,10 +193,11 @@ Optional: set `VITE_JUP_API_KEY` in a `.env.local` file to use your own Jupiter 
 npm test
 ```
 
-81 tests cover the parts a wrong answer would hurt most:
+97 tests cover the parts a wrong answer would hurt most:
 
 - **Cost math** (`src/lib/quote.test.ts`): turning the order book into offers, filling an order level by level, the fee formula checked against a real fill, break-even, thin books, selling back, and the lock-up comparison.
 - **Perp math** (`src/lib/perps.test.ts`): position size, fees and liquidation price checked against seven real quotes from Jupiter's API from 2x to 250x, borrow fees moving the liquidation price, break-even, and the history replay (a wick below the liquidation price counts even if the price recovers).
+- **Liquidation cover** (`src/lib/cover.test.ts`): reading the price levels, choosing the market that covers the holding time, choosing the level reached before liquidation for longs and shorts, reporting a gap when liquidation comes first, and pricing the cover from an order book.
 - **Rules reader** (`src/lib/rules.test.ts`): rule wording modelled on live markets, covering rules that define what counts, markets on what someone says, games settled on the field, price feeds, news consensus as the only source versus a backup source, and platform discretion. The reader's rating is also measured against real dispute history, as described above.
 - **Solana code** (`src/lib/solana.test.ts`): the hand-written address encoding, program address derivation and transaction building, each checked against `@solana/web3.js`, the reference library.
 

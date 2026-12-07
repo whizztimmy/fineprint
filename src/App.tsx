@@ -13,6 +13,8 @@ interface Route {
   eventId: string | null
   marketId: string | null
   wallet: string | null
+  /** Amount carried into the trade check from another screen. Not kept in the URL. */
+  amount: number | null
 }
 
 function readUrl(): Route {
@@ -23,6 +25,7 @@ function readUrl(): Route {
     marketId: p.get('market'),
     // The wallet being checked is kept out of the URL on purpose, so it never lands in history or logs.
     wallet: null,
+    amount: null,
   }
 }
 
@@ -59,7 +62,7 @@ export default function App() {
   }, [route])
 
   const selectEvent = useCallback((eventId: string) => {
-    setRoute((r) => ({ ...r, view: 'trade', eventId, marketId: null }))
+    setRoute((r) => ({ ...r, view: 'trade', eventId, marketId: null, amount: null }))
     setShowList(false)
     window.scrollTo({ top: 0 })
   }, [])
@@ -68,8 +71,8 @@ export default function App() {
     setRoute((r) => (r.marketId === marketId ? r : { ...r, marketId }))
   }, [])
 
-  const openMarket = useCallback((eventId: string, marketId: string) => {
-    setRoute((r) => ({ ...r, view: 'trade', eventId, marketId }))
+  const openMarket = useCallback((eventId: string, marketId: string, amount?: number) => {
+    setRoute((r) => ({ ...r, view: 'trade', eventId, marketId, amount: amount ?? null }))
     window.scrollTo({ top: 0 })
   }, [])
 
@@ -84,6 +87,8 @@ export default function App() {
   }, [])
 
   const onTrade = route.view === 'trade'
+  // While a newly chosen event loads, the previous one is still in memory. Never show it under the new address.
+  const current = event.data && event.data.eventId === route.eventId ? event.data : null
 
   return (
     <div className={'app' + (showList && onTrade ? ' show-list' : '') + (onTrade ? '' : ' no-browser')}>
@@ -128,14 +133,14 @@ export default function App() {
         )}
         <main className="main">
           {route.view === 'positions' && <Positions address={route.wallet} onAddress={checkWallet} onOpenMarket={openMarket} />}
-          {route.view === 'perps' && <PerpsView />}
+          {route.view === 'perps' && <PerpsView onOpenMarket={openMarket} />}
           {onTrade && event.error && (
             <div className="empty">
               <h2>Could not load this market</h2>
               <p>{event.error}</p>
             </div>
           )}
-          {onTrade && !event.error && !event.data && (
+          {onTrade && !event.error && !current && (
             <div className="market is-loading" aria-busy="true">
               <span className="sk sk-eyebrow" />
               <span className="sk sk-h1" />
@@ -143,8 +148,8 @@ export default function App() {
               <span className="sk sk-block" />
             </div>
           )}
-          {onTrade && event.data && (
-            <MarketView key={event.data.eventId} event={event.data} marketId={route.marketId} onMarket={selectMarket} />
+          {onTrade && !event.error && current && (
+            <MarketView key={`${current.eventId}:${route.amount ?? ''}`} event={current} marketId={route.marketId} onMarket={selectMarket} initialAmount={route.amount} />
           )}
         </main>
       </div>

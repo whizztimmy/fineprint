@@ -19,6 +19,7 @@ import {
 } from '../lib/perps'
 import type { Check } from '../lib/quote'
 import { getHistory, getJupiterPerpQuote, getPerpState, type History, type JupiterPerpQuote, type PerpState } from '../perpsApi'
+import { CoverPanel } from './CoverPanel'
 import { Row, StatusIcon } from './MarketView'
 
 const DEPOSITS = [50, 100, 500, 2500]
@@ -123,7 +124,7 @@ function jupiterCheck(q: PerpQuote, jup: JupCheck | null, current: boolean): Che
   }
 }
 
-export function PerpsView() {
+export function PerpsView({ onOpenMarket }: { onOpenMarket: (eventId: string, marketId: string, amount: number) => void }) {
   const [symbol, setSymbol] = useState<PerpMarket['symbol']>('SOL')
   const [side, setSide] = useState<PerpSide>('long')
   const [depositText, setDepositText] = useState('100')
@@ -289,6 +290,7 @@ export function PerpsView() {
             <CostCard quote={quote} holdLabel={hold.label} />
             <LiquidationCard quote={quote} replay={replay} holdLabel={hold.label} symbol={market.symbol} change24h={state.data.change24h} source={history.data?.source} />
           </div>
+          <CoverPanel assetName={market.name} symbol={market.symbol} quote={quote} replay={replay} holdLabel={hold.label} onOpenMarket={onOpenMarket} />
         </>
       )}
 
@@ -300,7 +302,7 @@ export function PerpsView() {
           </svg>
         </a>
         <p>
-          This page only checks a position. It needs no wallet and places nothing. Fees and the liquidation rule are
+          This page only checks a perp. It needs no wallet and places nothing. Fees and the liquidation rule are
           Jupiter's published ones, and each result is compared with Jupiter's own quote. Past prices are hourly
           {history.data ? ` ${history.data.source}` : ''} spot candles, which can differ slightly from the price Jupiter
           liquidates on, and the past does not predict the future. Fineprint is not financial advice.
